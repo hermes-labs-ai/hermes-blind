@@ -13,7 +13,7 @@
       "source": ".",
       "description": "Local recovery anchors for Claude Code and Codex sessions, plus evidence-gated evaluation prompts",
       "category": "productivity",
-      "homepage": "https://hermes-labs.ai/open-source"
+      "homepage": "https://hermes-labs.ai/hermes-blind"
     }
   ]
 }

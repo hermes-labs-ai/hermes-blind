@@ -4,7 +4,7 @@
   "version": "0.4.0",
   "description": "Local recovery anchors for Claude Code and Codex sessions, plus evidence-gated evaluation prompts",
   "author": { "name": "Hermes Labs", "email": "roli@hermes-labs.ai" },
-  "homepage": "https://hermes-labs.ai/open-source",
+  "homepage": "https://hermes-labs.ai/hermes-blind",
   "repository": "https://github.com/hermes-labs-ai/hermes-blind",
   "license": "Apache-2.0",
   "keywords": ["session-recovery", "agent-skills", "claude-code", "codex", "gemini-cli"]
