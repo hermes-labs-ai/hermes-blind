@@ -321,6 +321,8 @@ def build_recovery_scaffold(
     turn: int,
     anchor_mode: str = "goals",
     fmt: str = "auto",
+    *,
+    session_name: str | None = None,
 ) -> str:
     """Build a markdown recovery scaffold from a session JSONL.
 
@@ -334,6 +336,7 @@ def build_recovery_scaffold(
 
     ``fmt`` selects the session log dialect: "claude" (Claude Code project
     JSONL), "codex" (Codex rollout JSONL), or "auto" (sniff first line).
+    ``session_name`` overrides the filename displayed for a bundled resource.
 
     Emits a scaffold compatible with the v1 anchor-template — the next turn
     can prepend this block to re-anchor on the original intent.
@@ -351,7 +354,7 @@ def build_recovery_scaffold(
         [text for _, text in user_turns],
         turn,
         anchor_mode=anchor_mode,
-        session_name=jsonl_path.name,
+        session_name=session_name if session_name is not None else jsonl_path.name,
         session_label="session file",
     )
 

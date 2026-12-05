@@ -56,6 +56,10 @@ jobs:
           /tmp/isolated/bin/pip install dist/*.whl
           /tmp/isolated/bin/hermes-blind --help
           /tmp/isolated/bin/hermes-blind apply --help
+          (cd /tmp/isolated && bin/hermes-blind demo > demo.md &&
+            grep -F 'bundled synthetic session' demo.md &&
+            grep -F 'Ship the sample installer and verify it from a clean environment' demo.md &&
+            grep -F 'Verify that it leaves the existing configuration files intact' demo.md)
           /tmp/isolated/bin/python -m hermes_blind.evidence --help
           /tmp/isolated/bin/python -m hermes_blind.evidence \
             --session fixtures/lab/claude-first-turn.jsonl >/dev/null

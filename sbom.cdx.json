@@ -1,17 +1,17 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "version": 2,
+  "version": 3,
   "metadata": {
-    "timestamp": "2026-09-24T21:17:36Z",
+    "timestamp": "2026-12-05T13:16:45Z",
     "tools": [
-      { "vendor": "Hermes Labs", "name": "hand-authored", "version": "0.3.2" }
+      { "vendor": "Hermes Labs", "name": "hand-authored", "version": "0.4.0" }
     ],
     "component": {
       "bom-ref": "hermes-blind-source",
       "type": "library",
       "name": "hermes-blind",
-      "version": "0.3.2",
+      "version": "0.4.0",
       "description": "Local recovery anchors for Claude Code and Codex sessions, plus evidence-gated evaluation prompts",
       "licenses": [{ "license": { "id": "Apache-2.0" } }],
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/hermes-labs-ai/hermes-blind" }],

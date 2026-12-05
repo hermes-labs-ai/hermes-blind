@@ -64,6 +64,16 @@ python -m pip install hermes-blind
 
 Confirm the installed release with `python -c "from importlib.metadata import version; print(version('hermes-blind'))"`.
 
+With Hermes Blind 0.4.0 or later, try recovery without using your own session history:
+
+```bash
+hermes-blind demo
+```
+
+The demo reads a bundled synthetic session and prints the original goal and
+constraint from its first user turn. It works offline and needs no model or
+existing session logs.
+
 From the project directory for an active Claude Code or Codex session:
 
 ```bash
@@ -176,7 +186,7 @@ codex plugin add hermes-blind@hermes-blind
 ### Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.3.2
+gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.0
 ```
 
 Important boundary: **Gemini CLI can host the Hermes Blind skill, but Hermes Blind does not currently recover Gemini session logs.** From Gemini, the skill can operate on a Claude Code or Codex session you name.

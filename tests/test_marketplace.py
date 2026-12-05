@@ -296,7 +296,7 @@ def test_cross_repo_subdir_package_has_a_canonical_portable_manifest():
     )
     manifest = json.loads(SUBDIR_PORTABLE_MANIFEST.read_text(encoding="utf-8"))
     assert manifest["name"] == "hermes-blind"
-    assert manifest["version"] == "0.3.2"
+    assert manifest["version"] == "0.4.0"
 
 
 def test_cross_repo_subdir_package_is_self_contained():
@@ -341,19 +341,17 @@ def test_cross_repo_subdir_install_delivers_the_skill(tmp_path):
 
 @pytest.mark.skipif(shutil.which("claude") is None, reason="claude CLI not installed")
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
-def test_root_path_subdir_source_drops_subdirectories(tmp_path):
-    """Why `claude-plugin/` exists: a root-path source silently loses skills/.
+def test_root_path_subdir_source_does_not_deliver_the_skill(tmp_path):
+    """The cross-repo root-path form reports success without a usable skill.
 
-    `path: "."` reports a successful install and caches the repository's
-    top-level files, but no subdirectory — so the plugin loads with no skill.
-    If this ever starts passing, Claude Code has gained working root-path
-    support: retire `claude-plugin/` only after the external catalog that
-    points at it has been moved off it.
+    Older Claude Code builds cached only top-level files. Other builds register
+    an install path without actually creating it. If the root path starts
+    delivering the skill, migrate the external catalog before removing the
+    `claude-plugin/` subdirectory.
     """
     origin = _origin_repo(tmp_path)
     cached = _install_from_subdir(tmp_path, "rootpath", origin, ".")
 
-    assert cached.is_dir(), "root-path install produced no cache directory at all"
     assert (cached / ".claude-plugin" / "plugin.json").exists() is False
     assert (cached / "skills" / "hermes-blind" / "SKILL.md").exists() is False, (
         "root-path git-subdir sources now copy subdirectories; see this test's docstring"

@@ -2,6 +2,8 @@
 
 import io
 import json
+from contextlib import nullcontext
+from importlib.resources import files
 
 from hermes_blind.cli import main
 
@@ -9,6 +11,7 @@ from hermes_blind.cli import main
 def test_help_lists_public_operations(capsys):
     assert main(["--help"]) == 0
     out = capsys.readouterr().out
+    assert "hermes-blind demo" in out
     assert "hermes-blind apply" in out
     assert "hermes-blind hermes-agent-hook" in out
     assert "experiment" not in out
@@ -17,6 +20,27 @@ def test_help_lists_public_operations(capsys):
 def test_unknown_subcommand_is_usage_error(capsys):
     assert main(["experiment"]) == 2
     assert "unknown subcommand" in capsys.readouterr().err
+
+
+def test_demo_recovers_the_bundled_first_turn(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["demo"]) == 0
+    result = capsys.readouterr()
+    assert "bundled synthetic session" in result.out
+    assert "Ship the sample installer and verify it from a clean environment" in result.out
+    assert "Verify that it leaves the existing configuration files intact" in result.out
+    assert "compare the two build logs" not in result.out
+    assert "user turns observed: 2" in result.out
+    assert "session file: synthetic-demo.jsonl" in result.out
+    assert str(tmp_path) not in result.out
+    assert not result.err
+    assert not list(tmp_path.iterdir())
+
+    extracted = tmp_path / "random-prefix-synthetic-demo.jsonl"
+    extracted.write_bytes(files("hermes_blind").joinpath("synthetic-demo.jsonl").read_bytes())
+    monkeypatch.setattr("hermes_blind.cli.as_file", lambda resource: nullcontext(extracted))
+    assert main(["demo"]) == 0
+    assert capsys.readouterr().out == result.out
 
 
 def _hook_payload(turns):
