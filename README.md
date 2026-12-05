@@ -74,6 +74,19 @@ The demo reads a bundled synthetic session and prints the original goal and
 constraint from its first user turn. It works offline and needs no model or
 existing session logs.
 
+### Recover a long agent session
+
+When the local Codex or Claude Code JSONL transcript is intact, extract the
+first user request as a Markdown anchor. Use the transcript path to pick the
+exact session:
+
+```bash
+hermes-blind apply --session /path/to/session.jsonl --format auto --turn 9 --out recovery.md
+```
+
+Replace `9` with the turn you want to label in the anchor. Review
+`recovery.md` before reusing it in another session or sharing it.
+
 From the project directory for an active Claude Code or Codex session:
 
 ```bash
@@ -134,11 +147,7 @@ It honors:
 
 If discovery is ambiguous or nothing matches, Blind exits instead of silently guessing.
 
-You can always provide the session file explicitly:
-
-```bash
-hermes-blind apply   --session /path/to/session.jsonl   --format auto   --turn 9   --out recovery.md
-```
+If you know the transcript path, [select the session explicitly](#recover-a-long-agent-session).
 
 Generated recovery files can contain user-authored session text. Inspect them before sharing externally.
 
