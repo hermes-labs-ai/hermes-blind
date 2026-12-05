@@ -1,0 +1,4 @@
+{"type":"session_meta","payload":{"id":"synthetic-demo"}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Ship the sample installer and verify it from a clean environment. Verify that it leaves the existing configuration files intact."}]}}
+{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"I will start with the install steps."}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"For now, compare the two build logs."}]}}

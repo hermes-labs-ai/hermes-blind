@@ -22,9 +22,15 @@ Agent skill (the repository root is one portable Agent Plugin):
     claude plugin install hermes-blind@hermes-blind
     codex plugin marketplace add hermes-labs-ai/hermes-blind
     codex plugin add hermes-blind@hermes-blind
-    gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.3.2
+    gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.0
 
 ## Recovery example
+
+With Hermes Blind 0.4.0 or later, try recovery without local session history or a model:
+
+    hermes-blind demo
+
+The command prints a recovery anchor from a bundled synthetic session.
 
     hermes-blind apply --session rollout.jsonl --format auto \
       --anchor-mode goals --turn 9 --out recovery.md

@@ -8,6 +8,18 @@ minor versions may change the public surface before 1.0.
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-05
+
+### Added
+- `hermes-blind demo` prints the first-turn recovery anchor from a bundled
+  synthetic Codex session. It runs offline without reading your session history.
+- `hermes-blind --version` reports the installed package version.
+- `hermes-blind apply --latest` reports which candidate logs it skipped and why.
+
+### Changed
+- This is the first published release with Apache-2.0 package metadata.
+  Earlier distributions retain their original license metadata.
+
 ## [0.3.2] — 2026-09-21
 
 ### Added
