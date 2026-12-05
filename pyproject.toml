@@ -49,7 +49,7 @@ dev = [
 ]
 
 [project.urls]
-"Homepage" = "https://hermes-labs.ai/open-source"
+"Homepage" = "https://hermes-labs.ai/hermes-blind"
 "Documentation" = "https://github.com/hermes-labs-ai/hermes-blind#readme"
 "Source" = "https://github.com/hermes-labs-ai/hermes-blind"
 "Issues" = "https://github.com/hermes-labs-ai/hermes-blind/issues"
