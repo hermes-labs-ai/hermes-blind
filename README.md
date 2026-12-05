@@ -275,3 +275,5 @@ Review generated recovery artifacts before sharing them outside the environment 
 - [zer0dex](https://github.com/hermes-labs-ai/zer0dex) — Local agent recall without burdening the context window.
 
 Apache-2.0 License. See [LICENSE](LICENSE).
+
+To support Hermes Labs’ open-source maintenance, visit [GitHub Sponsors](https://github.com/sponsors/hermes-labs-ai?metadata_source=hermes-blind-readme).
