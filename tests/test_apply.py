@@ -145,14 +145,14 @@ def test_apply_session_out_parent_missing_reports_error(tmp_path, capsys):
     assert err.startswith("hermes-blind apply: ")
 
 
-def test_apply_session_out_is_directory_reports_error(tmp_path, capsys):
-    session = _write_session(tmp_path, ["original goal sentence"])
-    out_dir = tmp_path / "adir"
-    out_dir.mkdir()
-    rc = main(["--session", str(session), "--out", str(out_dir), "--force"])
-    assert rc == 1
-    err = capsys.readouterr().err
-    assert err.startswith("hermes-blind apply: ")
+@pytest.mark.parametrize("force", [[], ["--force"]])
+def test_output_directory(tmp_path, capsys, force):
+    session = _write_session(tmp_path, ["Finish the report."])
+    output = tmp_path / "output"
+    output.mkdir()
+    assert main(["--session", str(session), "--out", str(output), *force]) == 2
+    assert "output path is a directory" in capsys.readouterr().err
+    assert not list(output.iterdir())
 
 
 def test_apply_session_emits_to_stdout_when_no_out(tmp_path, capsys):
@@ -498,3 +498,15 @@ def test_auto_sniff_handles_current_first_lines(tmp_path):
     p = tmp_path / "list-first.jsonl"
     p.write_text('[1, 2]\n{"type": "user", "message": {"content": "hi"}}\n', encoding="utf-8")
     assert _sniff_format(p) == "claude"
+
+@pytest.mark.parametrize("turn", ["0", "-3"])
+def test_invalid_recovery_turn(turn, capsys):
+    with pytest.raises(SystemExit) as error:
+        main(["--turn", turn, "--prompt", "Hello"])
+    assert error.value.code == 2
+    assert "--turn must be at least 1" in capsys.readouterr().err
+
+
+def test_session_directory(tmp_path, capsys):
+    assert main(["--session", str(tmp_path)]) == 1
+    assert "is a directory" in capsys.readouterr().err

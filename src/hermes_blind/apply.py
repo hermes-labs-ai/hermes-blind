@@ -341,6 +341,8 @@ def build_recovery_scaffold(
     Emits a scaffold compatible with the v1 anchor-template — the next turn
     can prepend this block to re-anchor on the original intent.
     """
+    if jsonl_path.is_dir():
+        raise ValueError(f"session path is a directory: {jsonl_path.name}")
     if not jsonl_path.is_file():
         raise FileNotFoundError(f"session jsonl not found: {jsonl_path.name}")
     if fmt == "auto":
@@ -567,6 +569,8 @@ def main(argv: list[str] | None = None) -> int:
              "file; 'codex' parses ~/.codex/sessions rollout files.",
     )
     args = p.parse_args(argv)
+    if args.turn < 1:
+        p.error("--turn must be at least 1")
 
     if args.cwd and not args.latest:
         print("hermes-blind apply: --cwd only applies with --latest", file=sys.stderr)
@@ -607,6 +611,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"session file: {out_path.name}",
                     file=sys.stderr,
                 )
+                return 2
+            if out_path.is_dir():
+                print(f"hermes-blind apply: output path is a directory: {out_path.name}", file=sys.stderr)
                 return 2
             if out_path.exists() and not args.force:
                 print(
