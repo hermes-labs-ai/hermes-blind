@@ -414,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--turn", type=int, default=9, help="Label only, as in `apply`.")
     args = parser.parse_args(argv)
+    if args.turn < 1:
+        parser.error("--turn must be at least 1")
 
     if args.cwd and not args.latest:
         print("hermes-blind evidence: --cwd only applies with --latest", file=sys.stderr)

@@ -326,6 +326,19 @@ def test_cli_requires_an_explicit_session(capsys) -> None:
     capsys.readouterr()
 
 
+@pytest.mark.parametrize("turn", ["0", "-3"])
+def test_cli_rejects_nonpositive_turn(turn, capsys) -> None:
+    session = str(FIXTURES / "codex-first-turn.jsonl")
+    with pytest.raises(SystemExit) as exit_info:
+        evidence.main(["--session", session, "--turn", turn])
+    assert exit_info.value.code == 2
+    captured = capsys.readouterr()
+    assert "--turn must be at least 1" in captured.err
+    assert captured.out == ""
+    assert evidence.main(["--session", session, "--turn", "1"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "pass"
+
+
 def test_overall_status_is_the_worst_finding_present() -> None:
     assert evidence.worst_status([]) == "pass"
     assert (
