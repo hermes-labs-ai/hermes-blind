@@ -8,6 +8,10 @@ minor versions may change the public surface before 1.0.
 
 ## [Unreleased]
 
+### Fixed
+- The evidence command rejects zero and negative turn labels before reading a
+  session log, matching `hermes-blind apply`.
+
 ## [0.4.0] — 2026-12-05
 
 ### Added
