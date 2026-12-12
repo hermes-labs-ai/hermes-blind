@@ -321,9 +321,39 @@ def test_cli_requires_an_explicit_session(capsys) -> None:
     assert exit_info.value.code == 2
     capsys.readouterr()
     assert evidence.main(["--session", str(FIXTURES / "codex-first-turn.jsonl")]) == 0
-    assert json.loads(capsys.readouterr().out)["status"] == "pass"
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "pass"
+    assert result["data"]["turn"] == 9
     assert evidence.main(["--session", str(FIXTURES / "garbage.jsonl")]) == 1
     capsys.readouterr()
+
+
+@pytest.mark.parametrize("turn", ["0", "-1"])
+@pytest.mark.parametrize("source", [["--session", str(FIXTURES / "codex-first-turn.jsonl")], ["--latest"]])
+def test_cli_rejects_nonpositive_turn_before_reading_session(turn, source, capsys, monkeypatch):
+    from hermes_blind import discover
+
+    def unexpected_session_access(*args, **kwargs):
+        pytest.fail("invalid --turn reached session discovery or extraction")
+
+    monkeypatch.setattr(discover, "discover_latest", unexpected_session_access)
+    monkeypatch.setattr(evidence, "envelope_for", unexpected_session_access)
+
+    with pytest.raises(SystemExit) as exit_info:
+        evidence.main([*source, "--turn", turn])
+
+    assert exit_info.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--turn must be at least 1" in captured.err
+
+
+def test_cli_accepts_a_positive_turn(capsys):
+    session = str(FIXTURES / "codex-first-turn.jsonl")
+    assert evidence.main(["--session", session, "--turn", "1"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "pass"
+    assert result["data"]["turn"] == 1
 
 
 def test_overall_status_is_the_worst_finding_present() -> None:
