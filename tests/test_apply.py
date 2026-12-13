@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -111,6 +113,26 @@ def test_apply_session_writes_to_out(tmp_path, capsys):
     md = out.read_text(encoding="utf-8")
     assert "applied at turn 5" in md
     assert "original goal sentence" in md
+
+
+@pytest.mark.skipif(os.name != "posix", reason="checks POSIX file permissions")
+@pytest.mark.parametrize("replace", [False, True])
+def test_apply_creates_private_recovery_files(tmp_path, replace):
+    session = _write_session(tmp_path, ["Finish the example report."])
+    output = tmp_path / "recovery.md"
+    if replace:
+        output.write_text("old report", encoding="utf-8")
+        output.chmod(0o644)
+
+    previous_umask = os.umask(0o022)
+    try:
+        force = ["--force"] if replace else []
+        assert main(["--session", str(session), "--out", str(output), *force]) == 0
+    finally:
+        os.umask(previous_umask)
+
+    assert stat.S_IMODE(output.stat().st_mode) == 0o600
+    assert "Finish the example report" in output.read_text(encoding="utf-8")
 
 
 def test_apply_session_refuses_to_overwrite_input(tmp_path, capsys):

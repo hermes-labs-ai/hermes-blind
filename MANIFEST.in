@@ -1,3 +1,4 @@
 include CHANGELOG.md
 include EVALUATION.md
+include SECURITY.md sbom.cdx.json
 recursive-include evaluation *.json

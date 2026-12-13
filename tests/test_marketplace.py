@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from hermes_blind import __version__
+
 ROOT = Path(__file__).parent.parent
 MARKETPLACE_MANIFEST = ROOT / ".claude-plugin" / "marketplace.json"
 PLUGIN_MANIFEST = ROOT / ".claude-plugin" / "plugin.json"
@@ -296,7 +298,7 @@ def test_cross_repo_subdir_package_has_a_canonical_portable_manifest():
     )
     manifest = json.loads(SUBDIR_PORTABLE_MANIFEST.read_text(encoding="utf-8"))
     assert manifest["name"] == "hermes-blind"
-    assert manifest["version"] == "0.4.0"
+    assert manifest["version"] == __version__
 
 
 def test_cross_repo_subdir_package_is_self_contained():

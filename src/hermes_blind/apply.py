@@ -31,8 +31,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -504,6 +506,22 @@ def build_anchor(
     )
 
 
+def _write_recovery(path: Path, markdown: str, *, replace: bool) -> None:
+    if not replace:
+        with open(path, "x", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, 0o600)) as output:
+            output.write(markdown)
+        return
+
+    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=".hermes-blind-")
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            output.write(markdown)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="hermes-blind apply",
@@ -615,15 +633,18 @@ def main(argv: list[str] | None = None) -> int:
             if out_path.is_dir():
                 print(f"hermes-blind apply: output path is a directory: {out_path.name}", file=sys.stderr)
                 return 2
-            if out_path.exists() and not args.force:
+            if out_path.is_symlink() or (out_path.exists() and not out_path.is_file()):
+                print(f"hermes-blind apply: use a regular output file: {out_path.name}", file=sys.stderr)
+                return 2
+            try:
+                _write_recovery(out_path, md, replace=args.force)
+            except FileExistsError:
                 print(
                     "hermes-blind apply: output already exists; pass --force "
                     f"to replace it: {out_path.name}",
                     file=sys.stderr,
                 )
                 return 2
-            try:
-                out_path.write_text(md, encoding="utf-8")
             except OSError as e:
                 print(f"hermes-blind apply: {e}", file=sys.stderr)
                 return 1

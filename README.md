@@ -94,6 +94,9 @@ hermes-blind apply   --latest   --format auto   --turn 9   --out recovery.md
 ```
 
 Blind prints the session file it selected to stderr and writes an inspectable anchor to `recovery.md`.
+The anchor can contain sensitive text from the first user turn. Keep it in a
+private directory and review it before sharing or adding it to another agent
+session. See the [security policy](SECURITY.md) for file and host boundaries.
 
 A generated anchor looks like:
 
@@ -195,7 +198,7 @@ codex plugin add hermes-blind@hermes-blind
 ### Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.0
+gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.1
 ```
 
 Important boundary: **Gemini CLI can host the Hermes Blind skill, but Hermes Blind does not currently recover Gemini session logs.** From Gemini, the skill can operate on a Claude Code or Codex session you name.
