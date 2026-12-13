@@ -12,6 +12,11 @@ minor versions may change the public surface before 1.0.
 - The evidence command rejects zero and negative turn labels before reading a
   session log, matching `hermes-blind apply`.
 
+### Security
+
+- Write recovery Markdown with owner-only permissions on POSIX, including
+  replacements made with `--force`.
+
 ## [0.4.0] — 2026-12-05
 
 ### Added

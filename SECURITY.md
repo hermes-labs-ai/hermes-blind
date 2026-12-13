@@ -1,21 +1,45 @@
 # Security policy
 
+## Supported releases
+
+Security fixes target the current release, 0.4.0. See the
+[release history](https://github.com/hermes-labs-ai/hermes-blind/releases)
+for the current version.
+
 ## Reporting
 
-Email **roli@hermes-labs.ai** with subject `[security] hermes-blind`.
-Please do not open a public issue for a suspected vulnerability.
+Email **roli@hermes-labs.ai** with the subject `[security] hermes-blind`.
+Please report suspected vulnerabilities privately. Include the version,
+command or integration in use, and the observed behavior. Use a synthetic
+example or redact transcripts and credentials before sharing. The organization
+maintains a [current security contact](https://hermes-labs.ai/.well-known/security.txt).
 
-## Threat model
+## Data and trust boundaries
 
-hermes-blind is a local, standard-library-only text transformation package.
-It makes no network requests and handles no credentials.
+- The Python package uses the standard library and makes no network
+  requests. The CLI processes prompts and supported local Claude Code or
+  Codex session JSONL. `--session` reads a caller-selected file. `--latest`
+  searches the supported session roots, honoring `CLAUDE_CONFIG_DIR` and
+  `CODEX_HOME`. The local evidence utility can run Git to resolve project
+  context.
+- Recovery Markdown can contain verbatim user text from the first turn.
+  The Markdown omits the absolute source path by default. Treat the file
+  and stdout as sensitive. On POSIX, `--out` creates an owner-only file,
+  including when `--force` replaces an existing output. Use a private
+  directory with appropriate access controls on other platforms.
+- The optional Hermes Agent shell hook consumes host-provided conversation
+  history at a caller-selected turn and returns a recovery anchor. An agent
+  that reuses the anchor may send it to its configured provider or retain it
+  in transcripts. Inspect recovery output before reintroducing it.
+- The prompt wrapper and evidence extractor are diagnostic tools. They
+  provide no sandbox, prompt-injection defense, or proof that a model
+  followed the recovered goal.
 
-Recovery mode reads a local session JSONL chosen by the caller. The generated
-markdown can contain user-authored text from the first turn. It omits the
-absolute source path by default, but callers must still treat the output as
-potentially sensitive and inspect it before sharing.
+## Supply chain
 
-The package does not defend against prompt injection, model deception,
-malicious session logs, or downstream data handling by an LLM provider.
-`extract_disclosure()` is diagnostic only; its output must never authorize a
-security decision.
+Published package files and their attestations are available on
+[PyPI](https://pypi.org/project/hermes-blind/#files). The
+[CycloneDX SBOM](sbom.cdx.json) describes the repository source and declared
+runtime dependencies. Installing or updating a host skill, extension, or
+runner can contact its package source. See the [README](README.md) for
+supported installation paths.

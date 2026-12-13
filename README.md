@@ -94,6 +94,9 @@ hermes-blind apply   --latest   --format auto   --turn 9   --out recovery.md
 ```
 
 Blind prints the session file it selected to stderr and writes an inspectable anchor to `recovery.md`.
+The anchor can contain sensitive text from the first user turn. Keep it in a
+private directory and review it before sharing or adding it to another agent
+session. See the [security policy](SECURITY.md) for file and host boundaries.
 
 A generated anchor looks like:
 
