@@ -24,9 +24,10 @@ maintains a [current security contact](https://hermes-labs.ai/.well-known/securi
   context.
 - Recovery Markdown can contain verbatim user text from the first turn.
   The Markdown omits the absolute source path by default. Treat the file
-  and stdout as sensitive. On POSIX, `--out` creates an owner-only file,
-  including when `--force` replaces an existing output. Use a private
-  directory with appropriate access controls on other platforms.
+  and stdout as sensitive. Starting after version 0.4.0, `--out` requests
+  POSIX mode `0600` for new files, including replacements made with
+  `--force`. Use a private directory with filesystem access controls
+  appropriate for your environment.
 - The optional Hermes Agent shell hook consumes host-provided conversation
   history at a caller-selected turn and returns a recovery anchor. An agent
   that reuses the anchor may send it to its configured provider or retain it

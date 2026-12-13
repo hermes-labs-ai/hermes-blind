@@ -14,8 +14,8 @@ minor versions may change the public surface before 1.0.
 
 ### Security
 
-- Write recovery Markdown with owner-only permissions on POSIX, including
-  replacements made with `--force`.
+- Request POSIX mode `0600` for recovery Markdown, including replacements
+  made with `--force`.
 
 ## [0.4.0] — 2026-12-05
 
