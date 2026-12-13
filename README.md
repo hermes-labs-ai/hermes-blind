@@ -198,7 +198,7 @@ codex plugin add hermes-blind@hermes-blind
 ### Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.0
+gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.1
 ```
 
 Important boundary: **Gemini CLI can host the Hermes Blind skill, but Hermes Blind does not currently recover Gemini session logs.** From Gemini, the skill can operate on a Claude Code or Codex session you name.

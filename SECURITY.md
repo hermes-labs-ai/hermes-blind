@@ -2,7 +2,7 @@
 
 ## Supported releases
 
-Security fixes target the current release, 0.4.0. See the
+Security fixes target the latest published release. See the
 [release history](https://github.com/hermes-labs-ai/hermes-blind/releases)
 for the current version.
 
@@ -24,7 +24,7 @@ maintains a [current security contact](https://hermes-labs.ai/.well-known/securi
   context.
 - Recovery Markdown can contain verbatim user text from the first turn.
   The Markdown omits the absolute source path by default. Treat the file
-  and stdout as sensitive. Starting after version 0.4.0, `--out` requests
+  and stdout as sensitive. Starting with version 0.4.1, `--out` requests
   POSIX mode `0600` for new files, including replacements made with
   `--force`. Use a private directory with filesystem access controls
   appropriate for your environment.

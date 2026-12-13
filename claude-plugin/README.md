@@ -36,7 +36,7 @@ The skill uses the `hermes-blind` CLI. If it is not already available, the
 skill prefers the version-pinned, zero-install runner:
 
 ```bash
-uvx hermes-blind==0.4.0 --help
+uvx hermes-blind==0.4.1 --help
 ```
 
 ## Use
