@@ -38,8 +38,12 @@ makes no model calls, and sends no network requests
    ```
    hermes-blind apply --session <path> --format auto --turn <N> --out recovery.md
    ```
-4. Show the generated `recovery.md` anchor to the user and use it to restate
-   the original goal before continuing.
+4. Check the anchor against the first human request in the selected log.
+   In Codex sessions, 0.4.1 can select an injected `# AGENTS.md instructions`
+   heading. If it selected workspace context, discard that suggestion.
+   Show the user the verified goal and restate it before continuing.
+   Leave out attachment paths and workspace rules.
+   If you cannot identify the request, say so instead of guessing.
 
 Constraints:
 - Never overwrite an existing output file; only pass `--force` if the user

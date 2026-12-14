@@ -292,6 +292,95 @@ def _response_item_user(text: str) -> dict:
     }
 
 
+def _codex_parts(texts, kinds):
+    row = _response_item_user("")
+    row["payload"]["content"] = [{"type": "input_text", "text": t} for t in texts]
+    row["payload"]["internal_chat_message_metadata_passthrough"] = {"content_item_kinds": kinds}
+    return row
+
+
+def test_codex_workspace_context_is_not_a_user_goal(tmp_path):
+    from hermes_blind.apply import ParseStats, _iter_user_texts_codex
+
+    # Codex CLI 0.162.1 persists the workspace header and environment together.
+    header = "# AGENTS.md instructions for /tmp/private\n\n<INSTRUCTIONS>\nUse tables.\n</INSTRUCTIONS>"
+    goal = "Write the calendar release note."
+    rows = [
+        {"type": "session_meta", "payload": {"id": "example"}},
+        _codex_parts(
+            [header, "<environment_context>cwd</environment_context>"],
+            ["agents_md.instructions", "environments.environment_context"],
+        ),
+        _codex_parts([goal], ["user.text"]),
+    ]
+    path = _write_rows(tmp_path, "rollout.jsonl", rows)
+    stats = ParseStats()
+    assert list(_iter_user_texts_codex(path, stats)) == [(1, goal)]
+    assert stats.skipped_user_records == 1
+    md = build_recovery_scaffold(path, turn=9)
+    assert 'stated_goal: "Write the calendar release note"' in md
+    assert "user turns observed: 1" in md
+    assert "private" not in md and "Use tables" not in md
+
+
+@pytest.mark.parametrize("typed", [
+    "<plan> Review the change.",
+    "# AGENTS.md instructions\n\n<INSTRUCTIONS>\nReview this.\n</INSTRUCTIONS>",
+])
+def test_codex_preserves_marked_user_text_among_injected_parts(tmp_path, typed):
+    from hermes_blind.apply import _iter_user_texts_codex
+
+    row = _codex_parts(
+        ["Local rules.", typed, "Workspace details."],
+        ["agents_md.instructions", "user.text", "environments.environment_context"],
+    )
+    assert list(_iter_user_texts_codex(_write_rows(tmp_path, "session.jsonl", [row]))) == [(1, typed)]
+
+
+@pytest.mark.parametrize("directory", ["", " for /tmp/example project"])
+def test_codex_legacy_header_requires_a_complete_envelope(tmp_path, directory):
+    from hermes_blind.apply import _iter_user_texts_codex
+
+    header = f"# AGENTS.md instructions{directory}\n\n<INSTRUCTIONS>\nRead this.\n</INSTRUCTIONS>"
+    request = header + "\nExplain these rules."
+    rows = [
+        _response_item_user(header),
+        _response_item_user(request),
+        _codex_parts(["Keep both", "lines."], ["agents_md.instructions"]),
+    ]
+    assert list(_iter_user_texts_codex(_write_rows(tmp_path, "session.jsonl", rows))) == [
+        (1, request), (2, "Keep both\nlines."),
+    ]
+
+
+def test_codex_legacy_preserves_following_markup_and_ignores_non_text_parts(tmp_path):
+    from hermes_blind.apply import _iter_user_texts_codex
+
+    legacy = _codex_parts(["Update the page.", "<title>Release notes</title>"], None)
+    labeled = _codex_parts(["<plan> Review this."], ["user.image", "user.text"])
+    labeled["payload"]["content"].insert(0, {"type": "input_image"})
+    path = _write_rows(tmp_path, "session.jsonl", [legacy, labeled])
+    assert list(_iter_user_texts_codex(path)) == [
+        (1, "Update the page.\n<title>Release notes</title>"), (2, "<plan> Review this."),
+    ]
+
+
+@pytest.mark.parametrize("opening", ["<image>", '<image name=[Image #1] path="/tmp/private.png">'])
+def test_codex_image_wrappers_do_not_prefix_or_duplicate_a_request(tmp_path, opening):
+    from hermes_blind.apply import _iter_user_texts_codex
+
+    goal = "Review the calendar."
+    row = _codex_parts(
+        [opening, "</image>", goal],
+        ["user.text", "user.image", "user.text", "user.text"],
+    )
+    row["payload"]["content"].insert(1, {"type": "input_image"})
+    event = {"type": "event_msg", "payload": {"type": "user_message", "message": goal}}
+    literal = _codex_parts([opening, "</image>"], ["user.text", "user.text"])
+    path = _write_rows(tmp_path, "session.jsonl", [row, event, literal])
+    assert list(_iter_user_texts_codex(path)) == [(1, goal), (2, opening + "\n</image>")]
+
+
 def test_codex_response_item_preserves_unpaired_initial_turn(tmp_path):
     p = tmp_path / "rollout-response-items.jsonl"
     first = "Build the initial release."

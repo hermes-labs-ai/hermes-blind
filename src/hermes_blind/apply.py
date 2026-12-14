@@ -164,6 +164,71 @@ def _iter_user_texts(
             yield n, text
 
 
+# Older rollouts have no per-part annotations. Match the complete workspace
+# envelope, since a user can also ask a question about an AGENTS.md heading.
+_CODEX_AGENTS_BLOCK = re.compile(
+    r"# AGENTS\.md instructions(?: for [^\r\n]+)?\r?\n\r?\n"
+    r"<INSTRUCTIONS>\r?\n.*</INSTRUCTIONS>",
+    re.DOTALL,
+)
+_CODEX_INJECTED_PREFIX_RE = re.compile(r"\s*<[a-z][a-z0-9_]*(?: [a-z0-9_]+)*>")
+
+
+def _codex_image_markers(content: list) -> set[int]:
+    # Codex labels even generated image paths as user.text. Only ignore a
+    # matching pair around an actual image, never a standalone typed tag.
+    markers: set[int] = set()
+    for index in range(1, len(content) - 1):
+        image = content[index]
+        if not isinstance(image, dict) or image.get("type") != "input_image":
+            continue
+        before, after = content[index - 1], content[index + 1]
+        if not isinstance(before, dict) or not isinstance(after, dict):
+            continue
+        opening = before.get("text")
+        if (
+            isinstance(opening, str)
+            and re.fullmatch(r'<image(?: name=\[Image #\d+\](?: path=".*")?)?>', opening)
+            and after.get("text") == "</image>"
+        ):
+            markers.update((index - 1, index + 1))
+    return markers
+
+
+def _codex_response_text(payload: dict) -> str:
+    content = payload.get("content")
+    if isinstance(content, str):
+        content = [{"type": "input_text", "text": content}]
+    if not isinstance(content, list):
+        return ""
+
+    metadata = payload.get("internal_chat_message_metadata_passthrough")
+    kinds = metadata.get("content_item_kinds") if isinstance(metadata, dict) else None
+    # Labels are positional, including non-text items. Never shift a label
+    # onto a different part if the two arrays disagree.
+    aligned = isinstance(kinds, list) and len(kinds) == len(content)
+    markers = _codex_image_markers(content)
+    parts = []
+    for index, part in enumerate(content):
+        if index in markers:
+            continue
+        if not isinstance(part, dict) or part.get("type") not in ("input_text", "text"):
+            continue
+        text = part.get("text")
+        if not isinstance(text, str):
+            continue
+        kind = kinds[index] if aligned else None
+        if kind in ("agents_md.instructions", "environments.environment_context"):
+            continue
+        if kind != "user.text" and (
+            _CODEX_AGENTS_BLOCK.fullmatch(text.strip())
+            or (not parts and _CODEX_INJECTED_PREFIX_RE.match(text))
+        ):
+            continue
+        parts.append(text)
+    return "\n".join(parts)
+
+
 def _iter_user_texts_codex(
     jsonl_path: Path, stats: ParseStats | None = None
 ) -> Iterator[tuple[int, str]]:
@@ -174,11 +239,9 @@ def _iter_user_texts_codex(
     event_msg/user_message, or both. When both adjacent extracted records
     carry identical text, yield the turn once.
 
-    Codex also persists the context it injects into the model's input as
-    ``role: user`` response_items — ``<environment_context>``,
-    ``<user_instructions>`` (AGENTS.md), ``<turn_aborted>`` and similar.
-    Those are skipped by their leading tag. An event_msg/user_message only
-    ever carries typed input, so it is never filtered.
+    Codex also stores workspace context in user-role messages. Prefer
+    per-part annotations when present and use text markers for older logs.
+    Explicit event_msg/user_message input is always preserved.
     """
     n = 0
     previous_text: str | None = None
@@ -216,20 +279,8 @@ def _iter_user_texts_codex(
                 and payload.get("type") == "message"
                 and payload.get("role") == "user"
             ):
-                content = payload.get("content") or []
-                if isinstance(content, str):
-                    text = content
-                elif isinstance(content, list):
-                    text = "\n".join(
-                        part.get("text", "")
-                        for part in content
-                        if isinstance(part, dict)
-                        and part.get("type") in {"input_text", "text"}
-                        and isinstance(part.get("text"), str)
-                    )
+                text = _codex_response_text(payload)
                 shape = "response_item"
-                if isinstance(text, str) and _CODEX_INJECTED_PREFIX_RE.match(text):
-                    text = ""
             if not isinstance(text, str) or not text.strip():
                 if stats is not None and shape:
                     stats.skipped_user_records += 1
@@ -243,11 +294,6 @@ def _iter_user_texts_codex(
             previous_shape = shape
             yield n, text
 
-
-# Codex writes injected context as a user message that opens with a snake_case
-# tag (``<environment_context>``, ``<user_instructions>``, ``<turn_aborted>``,
-# ``<permissions instructions>``). Typed input is never wrapped this way.
-_CODEX_INJECTED_PREFIX_RE = re.compile(r"\s*<[a-z][a-z0-9_]*(?: [a-z0-9_]+)*>")
 
 _CODEX_TOP_TYPES = {"session_meta", "turn_context", "event_msg",
                     "response_item", "compacted", "world_state"}

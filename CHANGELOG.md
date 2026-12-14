@@ -8,6 +8,11 @@ minor versions may change the public surface before 1.0.
 
 ## [Unreleased]
 
+### Fixed
+- Codex recovery skips workspace instructions that precede the first request
+  and preserves text marked as user input, including quoted instructions.
+  Generated labels around attached images no longer enter the goal.
+
 ## [0.4.1] — 2026-12-12
 
 ### Fixed

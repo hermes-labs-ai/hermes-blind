@@ -84,8 +84,16 @@ exact session:
 hermes-blind apply --session /path/to/session.jsonl --format auto --turn 9 --out recovery.md
 ```
 
-Replace `9` with the turn you want to label in the anchor. Review
-`recovery.md` before reusing it in another session or sharing it.
+Replace `9` with the turn you want to label in the anchor. Check
+`stated_goal` against the first human request before reusing it.
+
+**Codex compatibility.** In a Codex CLI 0.162.1 session, Hermes Blind
+0.4.1 selected the `# AGENTS.md instructions` heading instead of the
+request. If that happens, recover the request from the transcript and
+keep workspace paths private. The parser on `main` uses Codex’s per-part
+labels to distinguish workspace context from typed text. For older logs
+without labels, it recognizes the complete workspace instruction block
+by its delimiters. A pasted copy can look identical in those logs.
 
 From the project directory for an active Claude Code or Codex session:
 
