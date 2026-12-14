@@ -24,6 +24,14 @@ Agent skill (the repository root is one portable Agent Plugin):
     codex plugin add hermes-blind@hermes-blind
     gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.1
 
+## Check the recovered goal
+
+Compare the anchor with the first human request. With Codex CLI 0.162.1,
+Hermes Blind 0.4.1 can select an injected AGENTS.md heading. In that case,
+recover the request directly from the transcript and keep local paths private.
+If the CLI reports no user turns, check whether the request begins with markup.
+For a pinned source build that checks Codex labels, see the [recovery example](https://github.com/hermes-labs-ai/hermes-blind#recover-a-long-agent-session).
+
 ## Recovery example
 
 With Hermes Blind 0.4.0 or later, try recovery without local session history or a model:

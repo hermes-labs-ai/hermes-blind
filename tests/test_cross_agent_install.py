@@ -150,6 +150,11 @@ def test_gemini_extension_install_discovers_the_skill(tmp_path):
     pkg = _package(tmp_path)
     home = tmp_path / "home"
     (home / ".gemini").mkdir(parents=True)
+    # Gemini 0.73 checks the local source separately from extension consent.
+    # Trust only the test package in the disposable home.
+    (home / ".gemini" / "trustedFolders.json").write_text(
+        json.dumps({str(pkg.resolve()): "TRUST_FOLDER"}), encoding="utf-8"
+    )
     # Listing is local, but the CLI refuses to start without an auth method.
     (home / ".gemini" / "settings.json").write_text(
         '{"security":{"auth":{"selectedType":"gemini-api-key"}}}', encoding="utf-8")
