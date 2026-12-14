@@ -87,13 +87,23 @@ hermes-blind apply --session /path/to/session.jsonl --format auto --turn 9 --out
 Replace `9` with the turn you want to label in the anchor. Check
 `stated_goal` against the first human request before reusing it.
 
-**Codex compatibility.** In a Codex CLI 0.162.1 session, Hermes Blind
-0.4.1 selected the `# AGENTS.md instructions` heading instead of the
-request. If that happens, recover the request from the transcript and
-keep workspace paths private. The parser on `main` uses Codex’s per-part
-labels to distinguish workspace context from typed text. For older logs
-without labels, it recognizes the complete workspace instruction block
-by its delimiters. A pasted copy can look identical in those logs.
+**Using Codex with AGENTS.md?** In three Codex CLI 0.162.1 examples,
+the 0.4.1 release selected a workspace heading, included an attachment
+path, or missed a request starting with `<plan>`. If the anchor is wrong,
+keep it private and check the transcript directly.
+
+To try the fix without replacing your installation, use
+[uv](https://docs.astral.sh/uv/) with this pinned source revision.
+The first run downloads and builds the package. Processing stays local.
+
+```bash
+uvx --from 'hermes-blind @ https://github.com/hermes-labs-ai/hermes-blind/archive/c6367d2a44eedad9ca6e147846e15b5cc82c5afd.zip' \
+  hermes-blind apply --session /path/to/session.jsonl --format auto --turn 9
+```
+
+The command prints the anchor in your terminal. This revision uses Codex’s
+per-part labels when available. In older logs without labels, a pasted copy
+of a complete workspace instruction block can look identical to injected context.
 
 From the project directory for an active Claude Code or Codex session:
 
