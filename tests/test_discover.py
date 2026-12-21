@@ -246,6 +246,28 @@ def test_two_logs_with_the_same_mtime_are_ambiguous(home):
         discover_latest(cwd=PROJECT)
 
 
+def test_cross_format_same_mtime_is_ambiguous_but_explicit_format_resolves(home):
+    claude = _write(
+        _project_dir(home) / "claude.jsonl", _claude_session("Claude goal."), 4_000
+    )
+    codex = _write(
+        home / ".codex" / "sessions" / "2026" / "09" / "11" / "rollout-codex.jsonl",
+        _codex_rollout("Codex goal."),
+        4_000,
+    )
+
+    with pytest.raises(DiscoveryError, match="share the newest modification time"):
+        discover_latest(cwd=PROJECT)
+
+    claude_found = discover_latest(fmt="claude", cwd=PROJECT)
+    assert claude_found.path == claude
+    assert claude_found.fmt == "claude"
+
+    codex_found = discover_latest(fmt="codex")
+    assert codex_found.path == codex
+    assert codex_found.fmt == "codex"
+
+
 def test_an_unknown_format_is_rejected():
     with pytest.raises(ValueError, match="unknown format"):
         discover_latest(fmt="vim")
