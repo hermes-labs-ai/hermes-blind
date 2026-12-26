@@ -64,7 +64,7 @@ Or:
 python -m pip install hermes-blind
 ```
 
-Confirm the installed release with `python -c "from importlib.metadata import version; print(version('hermes-blind'))"`.
+Confirm the installed release with `hermes-blind --version`.
 
 After installation, run the demo offline with Hermes Blind 0.4.0 or later.
 
