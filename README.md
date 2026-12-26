@@ -2,13 +2,12 @@
 
 <h1>Hermes Blind</h1>
 
-<img src="https://raw.githubusercontent.com/hermes-labs-ai/hermes-blind/main/assets/hermes-blind-banner.jpg" alt="Hermes Blind — a winged guide in a blindfold travelling toward an illuminated doorway" width="960" />
+<img src="https://raw.githubusercontent.com/hermes-labs-ai/hermes-blind/main/assets/hermes-blind-banner.jpg" alt="Hermes Blind — a winged guide in a blindfold travelling toward an illuminated doorway" width="560" />
 
-<p><strong>Recover the original goal of a long coding-agent session before the context around it gets noisy.</strong></p>
+<p><strong>Find the request that started your Claude Code or Codex session.</strong></p>
 
-<p>Hermes Blind is developed by <a href="https://hermes-labs.ai">Hermes Labs</a>.</p>
-
-<p>Hermes Labs is an agentic infrastructure company building the reliability layer for autonomous systems.</p>
+<p>Hermes Blind is developed by <a href="https://hermes-labs.ai">Hermes Labs</a>.<br>
+Hermes Labs is an independent AI research and agentic infrastructure company building the reliability layer for autonomous systems.</p>
 
 <p>
 <a href="https://pypi.org/project/hermes-blind/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/hermes-blind.svg"></a>
@@ -20,33 +19,36 @@
 
 </div>
 
-## The problem
-
-Long coding-agent sessions can lose the shape of the request that started them.
-
-As a Claude Code or Codex session grows, debugging output, tool results, intermediate decisions, and follow-up turns accumulate around the original instruction. The model may still have access to that history, but the user's initial constraints can become harder to keep salient.
-
-When that happens, the usual recovery move is manual: scroll back, reconstruct what mattered, and restate it.
-
-Hermes Blind makes that recovery deterministic.
-
-It reads the first user turn from a supported local session transcript and generates a compact, inspectable recovery anchor that can be pasted or injected back into the session.
-
-No summarizing model. No external service. No network request.
-
-Hermes Blind also includes an evidence-bound prompt wrapper for LLM evaluation workflows. That is a secondary surface: the primary job is recovering original intent from long agent sessions.
-
-## What it does
-
-- **Find the latest supported session.** Discover a recent usable Claude Code or Codex JSONL log from supported local locations.
-- **Recover the original user intent.** Parse the first real user turn while skipping tool output, sidechain/sub-agent turns, compaction summaries, and injected context.
-- **Generate a compact anchor.** Produce Markdown that can be inspected before it is reintroduced to an agent.
-- **Choose how much to recover.** Use `goals`, `first-sentence`, or `full` extraction modes depending on the context budget.
-- **Work across agent hosts.** Install the portable skill/plugin surface in Claude Code, Codex CLI, or Gemini CLI.
-- **Inject at a chosen turn.** Hermes Agent can call Blind through a `pre_llm_call` hook.
-- **Wrap evaluation prompts.** Add explicit evidence and uncertainty constraints without calling a model.
-
 ## Quickstart
+
+An hour into debugging, the installer works. Was that enough?
+Check your local log without starting over.
+
+Try the synthetic demo with [uv](https://docs.astral.sh/uv/) or
+[install the CLI](https://github.com/hermes-labs-ai/hermes-blind#install-the-cli).
+It runs offline after download. No model or personal logs needed.
+
+```bash
+uvx hermes-blind demo
+```
+
+The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.4.1/src/hermes_blind/synthetic-demo.jsonl)
+ends with “For now, compare the two build logs.” Blind extracts these lines from **turn one**.
+
+> Ship the sample installer and verify it from a clean environment
+>
+> Verify that it leaves the existing configuration files intact.
+
+A clean install won’t tell you whether the installer overwrites someone’s
+settings. After comparing the logs, test with existing files too.
+
+**Extraction is experimental.** Blind can miss text or select the wrong turn.
+It can’t tell which instructions still apply. Check the request and later
+corrections before reusing any output.
+
+[Check your own session after installation](https://github.com/hermes-labs-ai/hermes-blind#recover-a-long-agent-session) · [Install for an agent](https://github.com/hermes-labs-ai/hermes-blind#portable-plugin--skill-installation) · [Wrap an evaluation prompt](https://github.com/hermes-labs-ai/hermes-blind#evidence-bound-evaluation-prompts)
+
+### Install the CLI
 
 Hermes Blind requires Python 3.10+.
 
@@ -62,30 +64,27 @@ Or:
 python -m pip install hermes-blind
 ```
 
-Confirm the installed release with `python -c "from importlib.metadata import version; print(version('hermes-blind'))"`.
+Confirm the installed release with `hermes-blind --version`.
 
-With Hermes Blind 0.4.0 or later, try recovery without using your own session history:
+After installation, run the demo offline with Hermes Blind 0.4.0 or later.
 
 ```bash
 hermes-blind demo
 ```
 
-The demo reads a bundled synthetic session and prints the original goal and
-constraint from its first user turn. It works offline and needs no model or
-existing session logs.
-
 ### Recover a long agent session
 
-When the local Codex or Claude Code JSONL transcript is intact, extract the
-first user request as a Markdown anchor. Use the transcript path to pick the
-exact session:
+Choose an intact local Codex or Claude Code JSONL transcript by path.
+Run this in a private directory. The Markdown file can contain sensitive
+text from the first user turn.
 
 ```bash
 hermes-blind apply --session /path/to/session.jsonl --format auto --turn 9 --out recovery.md
 ```
 
-Replace `9` with the turn you want to label in the anchor. Check
-`stated_goal` against the first human request before reusing it.
+Replace `9` with the turn you want to label in the anchor. Compare
+`stated_goal` and the extracted constraints with the first human request
+and any later corrections.
 
 **Using Codex with AGENTS.md?** In three Codex CLI 0.162.1 examples,
 the 0.4.1 release selected a workspace heading, included an attachment
@@ -116,24 +115,47 @@ The anchor can contain sensitive text from the first user turn. Keep it in a
 private directory and review it before sharing or adding it to another agent
 session. See the [security policy](https://github.com/hermes-labs-ai/hermes-blind/blob/main/SECURITY.md) for file and host boundaries.
 
-A generated anchor looks like:
+Here’s an excerpt from `apply` on the bundled example. The requested label
+is turn 9 even though the file contains only two user turns.
 
 ```markdown
 # Recovery scaffold (anchor-extracted from turn 1, applied at turn 9)
 
 ## Original anchor
-- stated_goal: "Ship the onboarding flow and verify the clean install"
+- stated_goal: "Ship the sample installer and verify it from a clean environment"
+- goal set (extracted from turn 1, 1 additional of 2 goal sentences):
+  1. Verify that it leaves the existing configuration files intact.
 
 ## Session state
-- session file: rollout.jsonl
-- user turns observed: 9
+- session file: synthetic-demo.jsonl
+- user turns observed: 2
+- recovery applied at turn: 9
 ```
 
-Review the file, then provide it back to the agent or let a supported harness inject it at a chosen intervention point.
+If the request still applies, share the reviewed lines with the agent in the
+same session. A supported harness can also inject an anchor at a turn you choose.
+
+## The problem
+
+A long debugging session may hold a working fix, the evidence behind it and
+a request buried under dozens of tool calls. When you resume or hand off
+the work, you may need the user's original wording alongside the current plan.
+
+## What it does
+
+- **Find the latest supported session.** Discover a recent usable Claude Code or Codex JSONL log from supported local locations.
+- **Extract the first request.** Look for the first user turn, skipping supported forms of tool output, sub-agent turns, compaction summaries and injected context.
+- **Generate a compact anchor.** Produce Markdown that can be inspected before it is reintroduced to an agent.
+- **Choose how much to recover.** Use `goals`, `first-sentence`, or `full` extraction modes depending on the context budget.
+- **Work across agent hosts.** Install the portable skill/plugin surface in Claude Code, Codex CLI, or Gemini CLI.
+- **Inject at a chosen turn.** Hermes Agent can call Blind through a `pre_llm_call` hook.
+- **Wrap evaluation prompts.** Add explicit evidence and uncertainty constraints without calling a model.
 
 ## Why this is different from summarization
 
-Hermes Blind does not ask another model to reinterpret the request. It deterministically extracts what the user actually said in the initial turn, producing an anchor that is easy to inspect and reuse.
+Hermes Blind uses deterministic rules to select text from the first
+recognized user turn. It produces a Markdown anchor you can inspect.
+It never calls a model or sends the log over the network.
 
 ## Extraction modes
 
@@ -174,11 +196,11 @@ Generated recovery files can contain user-authored session text. Inspect them be
 
 ## Use it from an agent
 
-A low-friction instruction to an agent is:
+After installation, choose a private output directory and a turn label.
 
-> Install `hermes-blind`, run `hermes-blind apply --latest --format auto --turn <current-turn-number> --out recovery.md`, show me the generated anchor, and use it to restate my original goals before continuing.
+> In this project, run `hermes-blind apply --latest --format auto --turn 9 --out /path/to/private/recovery.md`. Let me check which log you picked and review the file locally before you use it. Check my later instructions for changes.
 
-That keeps the recovery artifact visible rather than silently rewriting the conversation.
+An agent can send text to its provider. Only share lines you approve.
 
 ## Hermes Agent hook
 
@@ -297,6 +319,14 @@ Review generated recovery artifacts before sharing them outside the environment 
 - [License](https://github.com/hermes-labs-ai/hermes-blind/blob/main/LICENSE)
 
 ## More from Hermes Labs
+
+<div align="center">
+
+<p>Hermes Blind is developed by <a href="https://hermes-labs.ai">Hermes Labs</a>.</p>
+
+<p>Hermes Labs is an agentic infrastructure company building the reliability layer for autonomous systems.</p>
+
+</div>
 
 - [LintLang](https://github.com/hermes-labs-ai/lintlang) — Static analysis for AI agent tool descriptions and workflows.
 - [Little Canary](https://github.com/hermes-labs-ai/little-canary) — Prompt injection detection through a powerless sacrificial model.
