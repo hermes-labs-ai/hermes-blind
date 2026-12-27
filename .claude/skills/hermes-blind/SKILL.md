@@ -9,15 +9,15 @@ makes no model calls, and sends no network requests
 (https://github.com/hermes-labs-ai/hermes-blind).
 
 1. Pick a runner: if `hermes-blind --help` works, use the bare `hermes-blind`
-   command below. Otherwise prefer `uvx hermes-blind==0.4.1` (zero-install,
-   no PATH changes) over `pipx install hermes-blind==0.4.1` unless the user
+   command below. Otherwise prefer `uvx hermes-blind==0.4.2` (zero-install,
+   no PATH changes) over `pipx install hermes-blind==0.4.2` unless the user
    wants it installed persistently. Keep the exact version pin on either so
    neither fetches an unreviewed newer release. Keep using whichever runner
-   you picked for the rest of these steps — `uvx hermes-blind==0.4.1 --help`
+   you picked for the rest of these steps — `uvx hermes-blind==0.4.2 --help`
    alone does not put `hermes-blind` on PATH.
 2. Run from the session's working directory, substituting the current turn
    number and the runner from step 1 (`hermes-blind ...` or
-   `uvx hermes-blind==0.4.1 ...`):
+   `uvx hermes-blind==0.4.2 ...`):
    ```
    hermes-blind apply --latest --format auto --turn <N> --out recovery.md
    ```
@@ -39,8 +39,9 @@ makes no model calls, and sends no network requests
    hermes-blind apply --session <path> --format auto --turn <N> --out recovery.md
    ```
 4. Check the anchor against the first human request in the selected log.
-   In Codex sessions, 0.4.1 can select an injected `# AGENTS.md instructions`
-   heading. If it selected workspace context, discard that suggestion.
+   In Codex sessions, releases before 0.4.2 can select an injected
+   `# AGENTS.md instructions` heading. If the anchor holds workspace context,
+   discard that suggestion.
    Show the user the verified goal and restate it before continuing.
    Leave out attachment paths and workspace rules.
    If you cannot identify the request, say so instead of guessing.

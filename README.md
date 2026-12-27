@@ -32,7 +32,7 @@ It runs offline after download. No model or personal logs needed.
 uvx hermes-blind demo
 ```
 
-The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.4.1/src/hermes_blind/synthetic-demo.jsonl)
+The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.4.2/src/hermes_blind/synthetic-demo.jsonl)
 ends with “For now, compare the two build logs.” Blind extracts these lines from **turn one**.
 
 > Ship the sample installer and verify it from a clean environment
@@ -86,23 +86,15 @@ Replace `9` with the turn you want to label in the anchor. Compare
 `stated_goal` and the extracted constraints with the first human request
 and any later corrections.
 
-**Using Codex with AGENTS.md?** In three Codex CLI 0.162.1 examples,
-the 0.4.1 release selected a workspace heading, included an attachment
-path, or missed a request starting with `<plan>`. If the anchor is wrong,
-keep it private and check the transcript directly.
+**Using Codex with AGENTS.md?** Use 0.4.2 or later. In three Codex CLI
+0.162.1 examples, the 0.4.1 release selected a workspace heading, included
+an attachment path, or missed a request starting with `<plan>`. Check yours
+with `hermes-blind --version`.
 
-To try the fix without replacing your installation, use
-[uv](https://docs.astral.sh/uv/) with this pinned source revision.
-The first run downloads and builds the package. Processing stays local.
-
-```bash
-uvx --from 'hermes-blind @ https://github.com/hermes-labs-ai/hermes-blind/archive/c6367d2a44eedad9ca6e147846e15b5cc82c5afd.zip' \
-  hermes-blind apply --session /path/to/session.jsonl --format auto --turn 9
-```
-
-The command prints the anchor in your terminal. This revision uses Codex’s
-per-part labels when available. In older logs without labels, a pasted copy
-of a complete workspace instruction block can look identical to injected context.
+Blind uses Codex’s per-part labels when available. In older logs without
+labels, a pasted copy of a complete workspace instruction block can look
+identical to injected context. If the anchor is wrong, keep it private and
+check the transcript directly.
 
 From the project directory for an active Claude Code or Codex session:
 
@@ -238,7 +230,7 @@ codex plugin add hermes-blind@hermes-blind
 ### Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.1
+gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.2
 ```
 
 Important boundary: **Gemini CLI can host the Hermes Blind skill, but Hermes Blind does not currently recover Gemini session logs.** From Gemini, the skill can operate on a Claude Code or Codex session you name.
