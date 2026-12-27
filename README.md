@@ -93,8 +93,10 @@ with `hermes-blind --version`.
 
 Blind uses Codex’s per-part labels when available. In older logs without
 labels, a pasted copy of a complete workspace instruction block can look
-identical to injected context. If the anchor is wrong, keep it private and
-check the transcript directly.
+identical to injected context. In sessions that use Codex goals, 0.4.2 can
+still select a generated `<codex_internal_context source="user_goal">` block
+instead of the request you typed. If the anchor is wrong, keep it private
+and check the transcript directly.
 
 From the project directory for an active Claude Code or Codex session:
 

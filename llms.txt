@@ -29,8 +29,10 @@ Agent skill (the repository root is one portable Agent Plugin):
 Compare the anchor with the first human request. With Codex CLI 0.162.1 logs,
 releases before 0.4.2 can select an injected AGENTS.md heading or an image
 path, or report no user turns when the request begins with markup. Upgrade to
-0.4.2 or later. If the anchor is still wrong, recover the request directly
-from the transcript and keep local paths private. See the
+0.4.2 or later. In sessions that use Codex goals, 0.4.2 can still select a
+generated `<codex_internal_context source="user_goal">` block instead of the
+typed request. If the anchor is wrong, recover the request directly from the
+transcript and keep local paths private. See the
 [recovery example](https://github.com/hermes-labs-ai/hermes-blind#recover-a-long-agent-session).
 
 ## Recovery example

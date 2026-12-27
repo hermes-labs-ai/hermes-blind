@@ -40,8 +40,10 @@ makes no model calls, and sends no network requests
    ```
 4. Check the anchor against the first human request in the selected log.
    In Codex sessions, releases before 0.4.2 can select an injected
-   `# AGENTS.md instructions` heading. If the anchor holds workspace context,
-   discard that suggestion.
+   `# AGENTS.md instructions` heading. In sessions that use Codex goals,
+   0.4.2 can still select a generated
+   `<codex_internal_context source="user_goal">` block. If the anchor holds
+   workspace context or that block, discard that suggestion.
    Show the user the verified goal and restate it before continuing.
    Leave out attachment paths and workspace rules.
    If you cannot identify the request, say so instead of guessing.
