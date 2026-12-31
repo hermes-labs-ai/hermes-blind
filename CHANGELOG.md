@@ -14,8 +14,9 @@ minor versions may change the public surface before 1.0.
 - Codex recovery skips workspace instructions that precede the first request
   and preserves text marked as user input, including quoted instructions.
   Generated labels around attached images no longer enter the goal.
-- A Codex log that holds only injected context now reports "no user turns
-  found" and exits 1 instead of returning that context. `--latest` skips it.
+- A Codex log containing only injected workspace instructions and environment
+  context now reports "no user turns found" and exits 1 instead of returning
+  the workspace heading. `--latest` skips it.
 - README links to files in the repository resolve from the PyPI project page.
 
 ### Known limitations
