@@ -8,7 +8,7 @@ minor versions may change the public surface before 1.0.
 
 ## [Unreleased]
 
-## [0.4.2] — 2026-12-27
+## [0.4.2] — 2026-12-31
 
 ### Fixed
 - Codex recovery skips workspace instructions that precede the first request
