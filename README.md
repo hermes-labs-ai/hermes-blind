@@ -251,6 +251,18 @@ Generated recovery files can contain user-authored session text. Inspect them be
 
 ## Use it from an agent
 
+With the [installed skill](#portable-plugin--skill-installation) in Claude Code
+or Codex, try this from the folder where the conversation started.
+
+> Recover my original request in this session with Hermes Blind. Keep the
+> result private and let me check it before you continue.
+
+The skill checks the host's conversation ID and starting folder. A newer log
+in the same folder can belong to a different task. If the ID is unavailable,
+the history is ambiguous or the helper is missing from an older installation,
+use the explicit file workflow below. Check for inherited messages in forks.
+The helper ships with the skill, separately from the Python CLI.
+
 After installation, choose a private output directory and a turn label.
 
 > Run `hermes-blind apply --session '/path/to/session.jsonl' --format auto --anchor-mode full --turn 9 --out /path/to/private/recovery.md`. Let me review the file locally before you use it. Check my later instructions for changes.
