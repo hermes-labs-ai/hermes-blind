@@ -41,15 +41,20 @@ makes no model calls, and sends no network requests
    log. Never try a different host or `--latest`. A fork can include a parent's
    request. Stop if the history is inherited or the human author is uncertain.
    Keep the path private and pass it as one argument, without shell evaluation.
-3. Run this with the path from step 2, the current turn number and the runner
+3. Use a private output directory outside the project. If the user did not
+   choose one, create a new private directory with `mktemp -d`. Use its absolute
+   path in place of `<private-dir>`. Stop if you cannot create a private directory.
+   Run this with the path from step 2, the current turn number and the runner
    from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.5.0 ...`):
    ```
-   hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out recovery.md
+   hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out '<private-dir>/recovery.md'
    ```
    Keep `--anchor-mode full`. It copies the whole first message, up to 4,000
    characters. The default mode, `goals`, leaves out sentences without a goal
    word such as "fix" or "test". Many "do not" rules have none.
-4. Before you show or reuse any recovered text, check that it is from this
+4. Tell the user where to review the result. If they asked to check it first,
+   wait for their confirmation before opening it.
+   Before you show or reuse any recovered text, check that it is from this
    session. The same directory can have several. If it is not, say that the
    wrong log was selected. Do not quote it, and ask the user what to do with
    the output file.

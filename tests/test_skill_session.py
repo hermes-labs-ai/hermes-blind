@@ -91,11 +91,11 @@ def check_workflow(project, skill):
     assert result.returncode == 0 and result.stdout.splitlines() == [str(target)]
     line = next(s.strip() for s in (skill / "SKILL.md").read_text().splitlines()
                 if s.strip().startswith("hermes-blind apply --session"))
-    values = {"<path>": str(target), "<N>": "9"}
+    values = {"<path>": str(target), "<N>": "9", "<private-dir>/recovery.md": str(project.parent / "recovery.md")}
     args = [values.get(arg, arg) for arg in shlex.split(line)[1:]]
     subprocess.run([sys.executable, "-m", "hermes_blind", *args], check=True, cwd=project,
                    env={**env(project), "PYTHONPATH": str(ROOT / "src")})
-    output = (project / "recovery.md").read_text()
+    output = (project.parent / "recovery.md").read_text()
     assert "Keep existing settings." in output and "Other request." not in output
 
 

@@ -216,7 +216,7 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
 
     line = next(ln.strip() for ln in text.splitlines() if ln.strip().startswith("hermes-blind apply --session"))
     out = tmp_path / "recovery.md"
-    values = {"/path/to/session.jsonl": str(log), "<path>": str(log), "<N>": "9", "recovery.md": str(out)}
+    values = {"/path/to/session.jsonl": str(log), "<path>": str(log), "<N>": "9", "<private-dir>/recovery.md": str(out)}
     assert main([values.get(arg, arg) for arg in shlex.split(line)[2:]]) == 0
     recovered = out.read_text(encoding="utf-8") + "".join(capsys.readouterr())
     assert "My request." in recovered and "Private request" not in recovered
