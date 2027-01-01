@@ -1,12 +1,33 @@
 ---
 name: hermes-blind
-description: Recover the original goal of a long Claude Code or Codex session using the hermes-blind CLI. Trigger when the user asks what the original goal or ask was, wants the session re-anchored, or a long session seems to have drifted from its first turn.
+description: Recover the original goal of a long Claude Code, Codex or Gemini CLI session for private review. Trigger when the user asks what the original goal or ask was, wants the session re-anchored, or a long session seems to have drifted from its first turn.
 ---
 
 Hermes Blind reads the first user turn from a local session log (JSONL)
 and writes a compact, inspectable recovery anchor. It is deterministic,
 makes no model calls, and sends no network requests
 (https://github.com/hermes-labs-ai/hermes-blind).
+
+**Gemini CLI, current conversation only.** Use this route instead of steps 1–4
+when the user wants a Gemini request. Ask for the full Session ID from
+`/stats session` if they have not supplied it. Never infer it from a filename,
+a list of recent sessions or the conversation. Use only a lowercase UUID
+(8-4-4-4-12 hexadecimal digits). Stop if the installed Gemini extension lacks
+`gemini/recover.py`, the project root is uncertain, or uv is unavailable.
+
+Run this from the launch project root with that ID as one argument.
+The first run may download Python and the pinned package.
+
+```bash
+uv run --no-project --isolated --with hermes-blind==0.5.0 python -I "$HOME/.gemini/extensions/hermes-blind/gemini/recover.py" <session-id>
+```
+
+On success tell the user where to review the candidate locally. Never read
+it back without their permission. Gemini can record generated context as a
+user message. Have the user compare the text with the original request.
+If the command fails, stop and request manual review. Do not open other logs.
+
+**Claude Code or Codex logs**
 
 1. Pick a runner: if `hermes-blind --help` works, use the bare `hermes-blind`
    command below. Otherwise prefer `uvx hermes-blind==0.5.0` (zero-install,

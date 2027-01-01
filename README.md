@@ -274,7 +274,7 @@ The intervention point is chosen by the developer or harness. It is not an autom
 
 ## Portable plugin / skill installation
 
-Choose your agent host below. For session recovery, use a Claude Code or Codex JSONL file.
+Choose your agent host below. For CLI recovery, use a Claude Code or Codex JSONL file. The [Gemini CLI extension](#gemini-cli) has a separate source-install workflow.
 
 ### Claude Code
 
@@ -324,7 +324,33 @@ This install stays at v0.5.0. To move to another release, run
 `gemini extensions uninstall hermes-blind`, then install it again with the new
 version.
 
-Important boundary: **Gemini CLI can host the Hermes Blind skill, but Hermes Blind does not currently recover Gemini session logs.** From Gemini, the skill can operate on a Claude Code or Codex session you name.
+The v0.5.0 extension can review a Claude Code or Codex file you specify.
+For **Gemini's own sessions**, use a checkout containing `gemini/recover.py`.
+From a clean checkout of this repository, run `gemini extensions install .`
+and restart Gemini CLI. Check that `gemini skills list` shows Hermes Blind and
+that the helper exists at the path below. An older install may need removal
+first. The Python package alone does not install the helper.
+
+In Gemini CLI 0.73.0, run `/stats session` and copy the full Session ID.
+Ask “Use Hermes Blind to recover my original request for Gemini session
+<ID>. Let me check the result locally.” To keep the ID out of the prompt,
+run this in a terminal at the project root. Replace `<session-id>` with the ID.
+[uv](https://docs.astral.sh/uv/) may download Python and Blind on first use.
+
+```bash
+uv run --no-project --isolated --with hermes-blind==0.5.0 python -I "$HOME/.gemini/extensions/hermes-blind/gemini/recover.py" <session-id>
+```
+
+The helper checks the full ID and project against a local main-session
+[Gemini recording](https://github.com/google-gemini/gemini-cli/blob/v0.73.0/packages/core/src/services/chatRecordingService.ts).
+It writes a candidate to a new private folder under `~/.gemini` and prints
+its location. Check it against the first request before reuse. Gemini can
+label generated content as user text. The file can contain private information.
+
+This supports plain opening text up to 4,000 characters in the default
+local JSONL store. It stops on uncertain identity, rewinds, history edits,
+unrecognized records or unsupported opening content. No background hook
+runs. The helper processes the recording locally.
 
 For packaging details, see the [Claude marketplace manifest](https://github.com/hermes-labs-ai/hermes-blind/blob/main/.claude-plugin/marketplace.json), [Codex marketplace manifest](https://github.com/hermes-labs-ai/hermes-blind/blob/main/.agents/plugins/marketplace.json), [Gemini extension manifest](https://github.com/hermes-labs-ai/hermes-blind/blob/main/gemini-extension.json), and [Claude plugin notes](https://github.com/hermes-labs-ai/hermes-blind/blob/main/claude-plugin/README.md).
 

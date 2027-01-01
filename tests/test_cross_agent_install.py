@@ -114,7 +114,7 @@ def _package(tmp_path: Path) -> Path:
     pkg.mkdir()
     for rel in ("plugin.json", "gemini-extension.json"):
         shutil.copy2(ROOT / rel, pkg / rel)
-    for rel in (".agents", ".claude-plugin", "skills"):
+    for rel in (".agents", ".claude-plugin", "skills", "gemini"):
         shutil.copytree(ROOT / rel, pkg / rel)
     return pkg
 
@@ -169,3 +169,6 @@ def test_gemini_extension_install_discovers_the_skill(tmp_path):
     listing = skills.stdout + skills.stderr  # the CLI prints the listing to stderr
     assert str(installed) in listing, listing
     assert installed.read_bytes() == PLUGIN_SKILL.read_bytes()
+    helper = home / ".gemini/extensions/hermes-blind/gemini/recover.py"
+    assert helper.read_bytes() == (ROOT / "gemini/recover.py").read_bytes()
+    assert "gemini/recover.py" in installed.read_text()

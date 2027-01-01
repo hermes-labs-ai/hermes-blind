@@ -77,8 +77,10 @@ line and pass one with `--session`:
 
     find ~/.codex/sessions -type f -name 'rollout-*.jsonl' -print 2>/dev/null | sort | tail
 
-Gemini CLI installs expose the package's prompt and skill surfaces; Gemini
-session-log recovery is not currently supported.
+The v0.5.0 Gemini extension reads only supported Claude Code and Codex logs.
+Source installs containing gemini/recover.py can use the full ID from
+/stats session for private review of a plain Gemini opening request.
+https://github.com/hermes-labs-ai/hermes-blind#gemini-cli
 
 ## Evidence boundary
 
