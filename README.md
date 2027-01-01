@@ -303,7 +303,8 @@ copilot skill list
 
 Look for the enabled `hermes-blind` skill. Copilot hosts the instructions.
 Hermes Blind reads only Claude Code and Codex JSONL, so it cannot recover
-requests from Copilot logs.
+requests from Copilot logs. For your own session, specify the exact file
+and compare the recovered text with the first request before using it.
 
 Try the bundled synthetic session with `uvx hermes-blind==0.5.0 demo`.
 The first request includes both a clean install and keeping existing
@@ -311,7 +312,7 @@ configuration files intact. No personal session is needed.
 
 To remove the skill, run
 `copilot plugin uninstall hermes-blind@hermes-labs-copilot` and check
-`copilot skill list` again.
+`copilot skill list` again. This leaves the shared marketplace registered.
 
 ### Gemini CLI
 
