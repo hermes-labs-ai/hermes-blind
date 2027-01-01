@@ -165,7 +165,7 @@ def _start_folder(path: Path) -> str | None:
                     return None
                 if "cwd" in record:
                     folder = record["cwd"]
-                    return folder if isinstance(folder, str) and folder else None
+                    return folder if isinstance(folder, str) and os.path.isabs(folder) else None
                 if record.get("type") == "user":
                     return None
     except (OSError, ValueError):

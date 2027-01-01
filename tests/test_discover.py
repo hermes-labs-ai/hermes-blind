@@ -555,15 +555,18 @@ NO_FOLDER = {"type": "user", "message": {"role": "user", "content": "Private req
     json.dumps(NO_FOLDER),
     json.dumps({**NO_FOLDER, "cwd": None}),
     json.dumps({**NO_FOLDER, "cwd": ""}),
+    json.dumps({**NO_FOLDER, "cwd": "."}),
+    json.dumps({**NO_FOLDER, "cwd": 0}),
     json.dumps({**NO_FOLDER, "cwd": ["x"]}),
     json.dumps(NO_FOLDER)[:-9],
     "[1]",
 ])
-def test_a_log_that_does_not_show_its_first_folder_is_not_used(twins, first_line):
+def test_a_log_that_does_not_show_its_first_folder_is_not_used(twins, monkeypatch, first_line):
     mine, _, logs = twins
     path = _write(logs / "s.jsonl", _claude_session("Later.", mine), 1_000)
     path.write_text(first_line + "\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
 
+    monkeypatch.chdir(mine)
     with pytest.raises(DiscoveryError, match="could not confirm") as error:
         discover_latest(fmt="claude", cwd=mine)
     assert "s.jsonl: does not show which folder it started in" in str(error.value)
