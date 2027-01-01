@@ -108,19 +108,26 @@ still select a generated `<codex_internal_context source="user_goal">` block
 instead of the request you typed. If the anchor is wrong, keep it private
 and check the transcript directly.
 
-**Claude Code:** let Blind find the newest log for a project. Run this in the
-folder where you started the session:
+**Claude Code: find the log first.** Run this in the folder where you started
+the session. It prints the paths of up to three logs from sessions started in
+exactly that folder, newest first. It does not print any of their text:
 
 ```bash
-hermes-blind apply --latest --format claude --cwd "$PWD" --anchor-mode full --turn 9 --out recovery.md
+ls -t ~/.claude/projects/*/*.jsonl | head -200 | while read -r log; do
+  grep -om1 '"cwd":"[^"]*"' "$log" | head -n 1 | grep -qxF "\"cwd\":\"$(pwd -P)\"" && echo "$log"
+done | head -3
 ```
 
-Keep `--format claude --cwd "$PWD"`. If the folder has no log, the command
-then stops. Without these options, Blind can pick a log from another project
-and write that private request to `recovery.md`.
+Pass the right one to the `--session` command above. The first is usually the
+session you are in. If nothing is printed, you probably started the session in
+another folder. Go there and run it again. It looks at your 200 newest logs.
 
-**Codex:** its logs are not sorted by project, and `--cwd` has no effect on
-them. Find the log yourself. This lists the three newest ones and the folder
+**Do not use `--latest` in 0.4.2 if you have more than one project.** It can
+write another project's request to `recovery.md`, even with `--cwd`. Claude
+Code keeps the logs of folders such as `blue/api` and `blue-api` in one place,
+and 0.4.2 takes the newest without checking which folder it came from.
+
+**Codex: find the log first.** Its logs are not sorted by project. This lists the three newest ones and the folder
 each session started in:
 
 ```bash
@@ -132,10 +139,8 @@ done
 
 Pass the one for your project to the `--session` command above.
 
-**Check before you reuse the text.** Blind prints the path of the log it used.
-Make sure it is the right project and session, then read `recovery.md`. Two
-sessions in one folder share a log folder. So do folders whose names differ
-only in punctuation, such as `my.app` and `my-app`.
+**Check before you reuse the text.** Read `recovery.md` and make sure the request
+is from the session you want. You may have had several in the same folder.
 
 The anchor can contain sensitive text from the first user turn. Keep it in a
 private directory and review it before sharing or adding it to another agent
@@ -209,16 +214,13 @@ The `--turn` value is a label for the recovery artifact. Blind does not automati
 
 ## Session discovery
 
-`--latest` chooses the newest usable log that contains a user turn. Which logs it looks at depends on the other options:
+`--latest` chooses the newest usable log that contains a user turn. In 0.4.2 that can be another project's log:
 
-| Options | Logs it can choose from |
-|---|---|
-| `--latest --format claude --cwd "$PWD"` | Claude Code logs for this folder. Stops if there are none |
-| `--latest --format claude` | The same, but falls back to every Claude Code project if there are none |
-| `--latest --format codex` | Codex logs from every project, with or without `--cwd` |
-| `--latest` | All of the above, so it can choose another project's log |
+- Codex logs are searched for every project, with or without `--cwd`.
+- Without `--cwd`, the Claude Code search falls back to every project if it finds nothing for the current folder.
+- With `--cwd`, it stays in that folder's log directory. Folders such as `blue/api` and `blue-api` share one, so the log can still be from the other project.
 
-Use the first one for Claude Code. For Codex, [pass the log with `--session`](#recover-a-long-agent-session).
+[Find the log and pass it with `--session`](#recover-a-long-agent-session) instead.
 
 It honors:
 
@@ -228,17 +230,15 @@ It honors:
 
 If two logs have the same modification time or nothing matches, Blind exits without writing a file.
 
-If you know the transcript path, [select the session explicitly](#recover-a-long-agent-session).
-
 Generated recovery files can contain user-authored session text. Inspect them before sharing externally.
 
 ## Use it from an agent
 
 After installation, choose a private output directory and a turn label.
 
-> In this project, run `hermes-blind apply --latest --format claude --cwd "$PWD" --anchor-mode full --turn 9 --out /path/to/private/recovery.md`. Let me check which log you picked and review the file locally before you use it. Check my later instructions for changes.
+> Run `hermes-blind apply --session /path/to/session.jsonl --format auto --anchor-mode full --turn 9 --out /path/to/private/recovery.md`. Let me review the file locally before you use it. Check my later instructions for changes.
 
-This prompt is for Claude Code. For Codex, give the agent the log path and use `--session`. An agent can send text to its provider. Only share lines you approve.
+Replace the log path with one you [found and checked](#recover-a-long-agent-session). An agent can send text to its provider. Only share lines you approve.
 
 ## Hermes Agent hook
 
@@ -328,7 +328,6 @@ The same recovery extraction can be emitted in a machine-readable Hermes Reliabi
 
 ```bash
 python -m hermes_blind.evidence --session /path/to/session.jsonl --format auto --anchor-mode full
-python -m hermes_blind.evidence --latest --format claude --cwd "$PWD" --anchor-mode full
 ```
 
 The envelope adds observability around the same extraction: tool version, input hash, parsing findings, exit status, and other run metadata.

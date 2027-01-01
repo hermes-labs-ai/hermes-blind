@@ -10,8 +10,11 @@ first-turn fixture) and an adversarial one (a malformed session file).
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -96,7 +99,7 @@ def test_latest_instruction_carries_a_fallback_for_an_older_pinned_runner():
     that case, so the agent falls back to --session instead of stopping.
     """
     text = SKILL_PATH.read_text(encoding="utf-8")
-    if "--latest" not in text:
+    if "apply --latest" not in text:
         return
     assert "unrecognized arguments: --latest" in text, (
         "SKILL.md teaches --latest but does not tell the agent what to do when "
@@ -126,36 +129,64 @@ def test_documented_recovery_commands_keep_the_whole_first_message(name):
     assert commands, f"{name} documents no recovery command"
     for command in commands:
         assert "--anchor-mode full" in command, f"{name}: {command.strip()}"
-        if "--latest" in command:
-            assert '--latest --format claude --cwd "$PWD"' in command, f"{name}: {command.strip()}"
+        assert "--latest" not in command, (
+            f"{name}: 0.4.2 can pick another project's log: {command.strip()}"
+        )
 
 
-def test_documented_latest_command_never_writes_another_projects_request(tmp_path, monkeypatch, capsys):
-    """With no log for this folder, the copied command stops and writes nothing."""
-    home, project = tmp_path / "home", tmp_path / "project"
-    project.mkdir()
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
-    monkeypatch.delenv("CODEX_HOME", raising=False)
-    monkeypatch.chdir(project)
-    other = home / ".claude" / "projects" / "-another-project" / "s.jsonl"
-    codex = home / ".codex" / "sessions" / "2027" / "01" / "01" / "rollout-x.jsonl"
-    for path, record in (
-        (other, {"type": "user", "message": {"role": "user", "content": "Private request."}}),
-        (codex, {"type": "event_msg", "payload": {"type": "user_message", "message": "Private request."}}),
-    ):
-        path.parent.mkdir(parents=True)
-        path.write_text(json.dumps(record) + "\n", encoding="utf-8")
-
-    text = SKILL_PATH.read_text(encoding="utf-8")
-    line = next(ln.strip() for ln in text.splitlines() if ln.strip().startswith("hermes-blind apply --latest"))
-    args = [
-        {"$PWD": str(project), "<N>": "9"}.get(arg, arg)
-        for arg in shlex.split(line)[2:]
+def _claude_log(home, cwd, name, text, mtime, first=()):
+    """A log where Claude Code puts it: blue/api and blue-api share one directory."""
+    folder = home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+    folder.mkdir(parents=True, exist_ok=True)
+    records = [
+        *first,
+        {"type": "user", "cwd": str(cwd), "message": {"role": "user", "content": text}},
+        {"type": "user", "cwd": f"{cwd}/src", "message": {"role": "user", "content": "Later."}},
     ]
-    assert main(args) == 1
-    assert not (project / "recovery.md").exists()
-    assert "Private request" not in "".join(capsys.readouterr())
+    path = folder / name
+    path.write_text(
+        "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records), encoding="utf-8"
+    )
+    os.utime(path, (mtime, mtime))
+    return path
 
-    unsafe = [a for a in args if a not in ("--cwd", str(project))]
-    assert main(unsafe) == 0, "without --cwd the search widens, which is why the docs pass it"
+
+@pytest.mark.parametrize("shell", ["bash", "zsh"])
+@pytest.mark.parametrize("name", [n for n in DOCS_WITH_COMMANDS if n != "llms.txt"])
+def test_documented_steps_never_recover_another_projects_request(tmp_path, capsys, name, shell):
+    """Follow the copied steps with two projects whose logs share a directory."""
+    if not shutil.which(shell):
+        pytest.skip(f"no {shell}")
+    tmp_path = tmp_path.resolve()
+    home, mine, other = tmp_path / "home", tmp_path / "blue" / "api", tmp_path / "blue-api"
+    mine.mkdir(parents=True)
+    other.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(mine, target_is_directory=True)
+    quoted = {"type": "queue-operation", "content": f'"cwd":"{mine}"'}
+    theirs = _claude_log(home, other, "b.jsonl", "Private request.", 9_000, first=[quoted])
+
+    text = (ROOT / name).read_text(encoding="utf-8")
+    steps = re.search(r"^ *ls -t ~/\.claude/.*?\| head -3$", text, re.M | re.S)
+    assert steps, f"{name} does not show how to find a Claude Code log"
+
+    def found(cwd):
+        run = subprocess.run(
+            [shell, "-c", f'cd "{cwd}" && {steps.group(0)}'],
+            env={"HOME": str(home), "PATH": os.environ["PATH"]}, capture_output=True, text=True,
+        )
+        assert "request" not in run.stdout + run.stderr
+        return run.stdout.split("\n")[:-1]
+
+    assert found(mine) == [], "only the other project has a log"
+    log = _claude_log(home, mine, "a.jsonl", "My request.", 1_000)
+    assert log.parent == theirs.parent
+    assert found(mine) == found(link) == [str(log)]
+    assert found(other) == [str(theirs)]
+
+    line = next(ln.strip() for ln in text.splitlines() if ln.strip().startswith("hermes-blind apply --session"))
+    out = tmp_path / "recovery.md"
+    values = {"/path/to/session.jsonl": str(log), "<path>": str(log), "<N>": "9", "recovery.md": str(out)}
+    assert main([values.get(arg, arg) for arg in shlex.split(line)[2:]]) == 0
+    recovered = out.read_text(encoding="utf-8") + "".join(capsys.readouterr())
+    assert "My request." in recovered and "Private request" not in recovered

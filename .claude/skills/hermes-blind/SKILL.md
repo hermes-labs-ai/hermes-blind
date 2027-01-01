@@ -15,42 +15,33 @@ makes no model calls, and sends no network requests
    neither fetches an unreviewed newer release. Keep using whichever runner
    you picked for the rest of these steps — `uvx hermes-blind==0.4.2 --help`
    alone does not put `hermes-blind` on PATH.
-2. For a Codex session, go to step 3. For a Claude Code session, run this from
-   the directory where the session was started, substituting the current turn
-   number and the runner from step 1 (`hermes-blind ...` or
-   `uvx hermes-blind==0.4.2 ...`):
+2. Find this session's log. Do not use `--latest`: in 0.4.2 it can write
+   another project's private request to the file, even with `--cwd`.
+   - **Claude Code:** run this in the directory where the session was started.
+     It prints only the paths of logs from sessions started in exactly that
+     directory, newest first. If `CLAUDE_CONFIG_DIR` is set, use it in place of
+     `~/.claude`.
    ```
-   hermes-blind apply --latest --format claude --cwd "$PWD" --anchor-mode full --turn <N> --out recovery.md
+   ls -t ~/.claude/projects/*/*.jsonl | head -200 | while read -r log; do
+     grep -om1 '"cwd":"[^"]*"' "$log" | head -n 1 | grep -qxF "\"cwd\":\"$(pwd -P)\"" && echo "$log"
+   done | head -3
    ```
-   Keep `--format claude --cwd "$PWD"`. Without them, Blind can choose another
-   project's log and write that private request to the file. With them, it
-   stops when this directory has no log.
+   - **Codex:** look under `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`) and
+     use only a log whose first line has this project's directory as `cwd`.
+
+   If nothing is found, or you cannot tell which log is this session, ask the
+   user for the path. Do not guess, and do not open logs of other projects.
+3. Run this with the path from step 2, the current turn number and the runner
+   from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.4.2 ...`):
+   ```
+   hermes-blind apply --session <path> --format auto --anchor-mode full --turn <N> --out recovery.md
+   ```
    Keep `--anchor-mode full`. It copies the whole first message, up to 4,000
    characters. The default mode, `goals`, leaves out sentences without a goal
    word such as "fix" or "test". Many "do not" rules have none, and 0.4.2
    gives no warning.
-   `--latest` chooses the newest log with a user turn for this directory. That
-   can be another session, so treat it as a candidate until step 4. Blind
-   prints the path to stderr. It respects `CLAUDE_CONFIG_DIR`.
-3. For a Codex session, or if the `--latest` run fails for any reason, name
-   the log yourself. Do not retry `--latest` without `--format claude --cwd`.
-   Failures look like this, and all are handled the same way:
-   - it exits 1 — nothing found, or two logs it cannot tell apart;
-   - it exits 2 with `unrecognized arguments: --latest` — the runner you
-     picked in step 1 is pinned to a release older than 0.3.0, which is when
-     `--latest` was added. Do not bump the pin to chase it; use `--session`.
-   - anything else non-zero.
-
-   Find the log by hand. For Claude Code, look under `~/.claude/projects/` in
-   the directory named after this project. For Codex, look under
-   `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`) and use only a log whose
-   first line has this project's directory as `cwd`. If you cannot tell which
-   log is right, ask the user. Then pass it instead of `--latest`:
-   ```
-   hermes-blind apply --session <path> --format auto --anchor-mode full --turn <N> --out recovery.md
-   ```
-4. Before you show or reuse any recovered text, check that the log path
-   belongs to this project and this session. If it does not, say that the
+4. Before you show or reuse any recovered text, check that it is from this
+   session. The same directory can have several. If it is not, say that the
    wrong log was selected. Do not quote it, and ask the user what to do with
    the output file.
    Then check the anchor against the first human request in the selected log.
