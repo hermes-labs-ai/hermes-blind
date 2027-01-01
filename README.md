@@ -349,7 +349,10 @@ label generated content as user text. The file can contain private information.
 
 This supports plain opening text up to 4,000 characters in the default
 local JSONL store. It stops on uncertain identity, rewinds, user message edits,
-unrecognized records or unsupported opening content. No background hook
+unrecognized records or unsupported opening content. A cancelled or failed
+later turn can be removed while the first request remains available. After
+`/compress` removes the opening request, the helper stops. Check your own
+copy of the original request instead of relying on the summary. No background hook
 runs. The helper processes the recording locally.
 
 For packaging details, see the [Claude marketplace manifest](https://github.com/hermes-labs-ai/hermes-blind/blob/main/.claude-plugin/marketplace.json), [Codex marketplace manifest](https://github.com/hermes-labs-ai/hermes-blind/blob/main/.agents/plugins/marketplace.json), [Gemini extension manifest](https://github.com/hermes-labs-ai/hermes-blind/blob/main/gemini-extension.json), and [Claude plugin notes](https://github.com/hermes-labs-ai/hermes-blind/blob/main/claude-plugin/README.md).

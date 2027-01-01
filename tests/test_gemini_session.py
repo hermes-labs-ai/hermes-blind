@@ -182,3 +182,28 @@ def test_do_not_skip_user_markup(store):
     sequence[1]["content"] = "<session_context>My original request</session_context>"
     save(path, sequence)
     assert invoke(project, home).returncode != 0
+
+
+def test_failure_after_first_request_can_remove_only_later_records(store):
+    project, home, path, rows = store
+    sequence = recorded_sequence(rows)
+    sequence.extend([
+        {"id": "notice", "type": "info", "content": "Request cancelled."},
+        {"$patch": {"updates": [{"id": "2", "content": "Earlier reply"}],
+                    "removeIds": ["3", "notice"]}},
+    ])
+    save(path, sequence)
+    assert invoke(project, home).returncode == 0
+
+
+@pytest.mark.parametrize("ids", [["1", "2"], ["seed"], ["missing"], ["3", "3"]])
+def test_stop_if_history_removal_is_uncertain_or_includes_opening(store, ids):
+    project, home, path, rows = store
+    sequence = recorded_sequence(rows)
+    sequence.extend([
+        {"id": "snapshot", "type": "user", "content": "<state_snapshot>Summary</state_snapshot>"},
+        {"$patch": {"removeIds": ids}},
+    ])
+    save(path, sequence)
+    assert invoke(project, home).returncode != 0
+    assert not list((home / ".gemini").glob("blind-*"))

@@ -25,7 +25,9 @@ uv run --no-project --isolated --with hermes-blind==0.5.0 python -I "$HOME/.gemi
 On success tell the user where to review the candidate locally. Never read
 it back without their permission. Gemini can record generated context as a
 user message. Have the user compare the text with the original request.
-If the command fails, stop and request manual review. Do not open other logs.
+A cancellation or API error may change history. If the opening was removed
+(for instance by `/compress`), or the helper fails, stop and request manual
+review. Do not open other logs or use a summary as the original.
 
 **Claude Code or Codex logs**
 

@@ -70,15 +70,25 @@ def plain_text(parts) -> str:
     return "".join(text)
 
 
-def model_update(patch, seen):
-    """A resume can update model content. Do not replay edits to user history."""
-    if not isinstance(patch, dict) or set(patch) != {"updates"}:
-        return False
-    updates = patch["updates"]
-    return isinstance(updates, list) and bool(updates) and all(
-        isinstance(item, dict) and set(item) == {"id", "content"}
-        and seen.get(item["id"]) == "gemini" for item in updates
-    )
+def apply_safe_patch(patch, seen, opening):
+    """A failed later turn may disappear. Never resurrect a removed opening."""
+    if (opening is None or not isinstance(patch, dict) or not patch
+            or set(patch) - {"updates", "removeIds"}):
+        raise ValueError
+    updates = patch.get("updates", [])
+    if not isinstance(updates, list):
+        raise ValueError
+    for item in updates:
+        if (not isinstance(item, dict) or set(item) != {"id", "content"}
+                or seen.get(item["id"]) != "gemini"):
+            raise ValueError
+    removed = patch.get("removeIds", [])
+    if not isinstance(removed, list):
+        raise ValueError
+    for key in removed:
+        if key in opening or key not in seen:
+            raise ValueError
+        del seen[key]
 
 
 def seeded_context(row):
@@ -98,6 +108,7 @@ def first_candidate(lines, project: str, identity: str) -> str:
         raise ValueError
     seen = {}
     candidate = None
+    opening = None
     # Read to EOF. A later mutation can retract or replace the opening turn.
     for line in lines:
         if not line.strip():
@@ -109,7 +120,8 @@ def first_candidate(lines, project: str, identity: str) -> str:
             continue
         if row == {"$set": {"sessionId": identity}}:
             continue
-        if set(row) == {"$patch"} and model_update(row["$patch"], seen):
+        if set(row) == {"$patch"}:
+            apply_safe_patch(row["$patch"], seen, opening)
             continue
         if any(k.startswith("$") for k in row):
             raise ValueError
@@ -129,6 +141,7 @@ def first_candidate(lines, project: str, identity: str) -> str:
             continue
         if kind != "user":
             raise ValueError
+        opening = set(seen)
         raw = plain_text(row["content"]).strip()
         candidate = plain_text(row.get("displayContent", raw)).strip()
         for text in (raw, candidate):
