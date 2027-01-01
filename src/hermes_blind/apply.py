@@ -204,7 +204,9 @@ _CODEX_AGENTS_BLOCK = re.compile(
 _CODEX_INJECTED_PREFIX_RE = re.compile(r"\s*<[a-z][a-z0-9_]*(?: [a-z0-9_]+)*>")
 # Codex and its hooks also write user-role messages, each one tagged block.
 _CODEX_BLOCK_RE = re.compile(r"<(codex_internal_context|hook_prompt)\b[^>]*>.*</\1>", re.DOTALL)
-# What Codex writes to keep the agent going. It holds no goal.
+# What Codex writes to keep the agent going. From 0.169 on it holds no goal.
+# Its template continuation.md in 0.150 to 0.168 quotes the goal between
+# <objective> tags. Codex escapes > in the goal, so only the tags match.
 _CODEX_STEERING = (
     "goal.internal_context",
     '<codex_internal_context source="goal">\nContinue working toward the active thread goal.\n',
@@ -251,7 +253,9 @@ def _codex_block(payload: dict, stats: ParseStats) -> bool:
         return False  # Typed text can quote two blocks.
     stats.automatic = True
     if goal is None:
-        if label != _CODEX_STEERING[0] or not text.startswith(_CODEX_STEERING[1]):
+        # Codex before 0.169 quotes the goal in its steering text. Then keep it.
+        steering = label == _CODEX_STEERING[0] and text.startswith(_CODEX_STEERING[1])
+        if not steering or "objective>" in text:
             stats._note(_UNCLEAR, text.strip())
     elif goal.group(1) is None:
         stats._note("goal cleared in Codex", None)
@@ -639,7 +643,7 @@ def build_anchor(
     total_user_turns = len(user_texts)
     anchor_lines = [f'- stated_goal: "{stated_goal}"']
     if origin:
-        anchor_lines.append(f"- origin: {origin}. This log holds no typed request.")
+        anchor_lines.append(f"- origin: {origin}. This log holds no {'other message' if origin.startswith('typed') else 'typed request'}.")
     additional: list[str] = []
     total = 0
     full_truncated = False
