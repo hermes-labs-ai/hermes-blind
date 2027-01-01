@@ -9,14 +9,15 @@ makes no model calls, and sends no network requests
 (https://github.com/hermes-labs-ai/hermes-blind).
 
 1. Pick a runner: if `hermes-blind --help` works, use the bare `hermes-blind`
-   command below. Otherwise prefer `uvx hermes-blind==0.4.2` (zero-install,
-   no PATH changes) over `pipx install hermes-blind==0.4.2` unless the user
+   command below. Otherwise prefer `uvx hermes-blind==0.5.0` (zero-install,
+   no PATH changes) over `pipx install hermes-blind==0.5.0` unless the user
    wants it installed persistently. Keep the exact version pin on either so
    neither fetches an unreviewed newer release. Keep using whichever runner
-   you picked for the rest of these steps — `uvx hermes-blind==0.4.2 --help`
+   you picked for the rest of these steps — `uvx hermes-blind==0.5.0 --help`
    alone does not put `hermes-blind` on PATH.
-2. Find this session's log. Do not use `--latest`: in 0.4.2 it can write
-   another project's private request to the file, even with `--cwd`.
+2. Find this session's log. Do not use `--latest`: an installed version before
+   0.5.0 can write another project's private request to the file, even with
+   `--cwd`, and no version filters Codex logs by project.
    - **Claude Code:** run this in the directory where the session was started.
      It prints only the paths of logs from sessions started in exactly that
      directory, newest first. It uses `CLAUDE_CONFIG_DIR` if that is set.
@@ -48,14 +49,13 @@ print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log fo
    `/workspace` in two containers, look the same, and a session forked from
    another project starts with that project's request.
 3. Run this with the path from step 2, the current turn number and the runner
-   from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.4.2 ...`):
+   from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.5.0 ...`):
    ```
    hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out recovery.md
    ```
    Keep `--anchor-mode full`. It copies the whole first message, up to 4,000
    characters. The default mode, `goals`, leaves out sentences without a goal
-   word such as "fix" or "test". Many "do not" rules have none, and 0.4.2
-   gives no warning.
+   word such as "fix" or "test". Many "do not" rules have none.
 4. Before you show or reuse any recovered text, check that it is from this
    session. The same directory can have several. If it is not, say that the
    wrong log was selected. Do not quote it, and ask the user what to do with
@@ -65,7 +65,7 @@ print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log fo
    characters. Read the rest in the log before you restate the request.
    In Codex sessions, releases before 0.4.2 can select an injected
    `# AGENTS.md instructions` heading. In sessions that use Codex goals,
-   0.4.2 can still select a generated
+   Hermes Blind can still select a generated
    `<codex_internal_context source="user_goal">` block. If the anchor holds
    workspace context or that block, discard that suggestion.
    Show the user the verified goal and every rule in the message, and restate

@@ -32,7 +32,7 @@ It runs offline after download. No model or personal logs needed.
 uvx hermes-blind demo
 ```
 
-The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.4.2/src/hermes_blind/synthetic-demo.jsonl)
+The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.5.0/src/hermes_blind/synthetic-demo.jsonl)
 ends with “For now, compare the two build logs.” Blind extracts these lines from **turn one**.
 
 > Ship the sample installer and verify it from a clean environment
@@ -61,9 +61,10 @@ pipx install hermes-blind
 Or:
 
 ```bash
-python -m pip install hermes-blind
+python -m pip install --upgrade hermes-blind
 ```
 
+If you already installed it with pipx, run `pipx upgrade hermes-blind`.
 Confirm the installed release with `hermes-blind --version`.
 
 After installation, run the demo offline with Hermes Blind 0.4.0 or later.
@@ -92,9 +93,10 @@ message, including rules such as “do not change the column order”, up to
 
 Without that option, Blind uses the shorter `goals` mode. It keeps the first
 sentence and sentences that contain a word such as “fix”, “add” or “test”.
-It leaves out everything else, and 0.4.2 does not tell you that it did. We
-tried ten common ways to state a rule. `goals` lost eight of them, including
-“Never delete customer records.” `full` kept all ten.
+It leaves out everything else. From 0.5.0 the output says when it does not
+hold the whole message. We tried ten common ways to state a rule. `goals`
+lost eight of them, including “Never delete customer records.” `full` kept
+all ten.
 
 **Using Codex with AGENTS.md?** Use 0.4.2 or later. In three Codex CLI
 0.162.1 examples, the 0.4.1 release selected a workspace heading, included
@@ -103,52 +105,43 @@ with `hermes-blind --version`.
 
 Blind uses Codex’s per-part labels when available. In older logs without
 labels, a pasted copy of a complete workspace instruction block can look
-identical to injected context. In sessions that use Codex goals, 0.4.2 can
+identical to injected context. In sessions that use Codex goals, Blind can
 still select a generated `<codex_internal_context source="user_goal">` block
 instead of the request you typed. If the anchor is wrong, keep it private
 and check the transcript directly.
 
-**Claude Code: find the log first.** Run this in the folder where you started
-the session. It prints the paths of up to three logs from sessions started in
-exactly that folder, newest first. It does not print any of their text. It
-needs Python 3:
+**Claude Code: let Blind find the log.** Run this in the folder where you
+started the session. It needs [uv](https://docs.astral.sh/uv/):
 
 ```bash
-python3 -I -c '
-import glob, json, os
-found = []
-home = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")
-for log in glob.glob(glob.escape(home) + "/projects/*/*.jsonl"):
-    try:
-        records = map(json.loads, open(log, encoding="utf-8"))
-        first = next(r for r in records if "cwd" in r or r["type"] == "user")
-        if first["cwd"] == os.getcwd():
-            found.append((os.path.getmtime(log), log))
-    except Exception:
-        pass  # Leave out a log that does not show where it started.
-print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log found for this folder.")
-'
+uvx hermes-blind==0.5.0 apply --latest --format claude --cwd . --anchor-mode full --turn 9 --out recovery.md
 ```
 
-Pass the right one to the `--session` command above. The first is usually the
-session you are in.
+This writes `recovery.md` into your project folder. Do not commit it, or give
+`--out` a path outside the project.
 
-**If it finds none,** you may have started the session in another folder. Go
-there and run it again. If the folder was moved or renamed since, choose a log
-under `~/.claude/projects/` yourself, open it to check that it is yours, and
-pass it with `--session`.
+It uses the newest log from a session started in exactly that folder, and prints
+the path of the log it chose. **Keep the version in the command.** Before 0.5.0,
+the same options could write another project's request to `recovery.md`. If you
+installed Blind, `hermes-blind --version` must show 0.5.0 or later before you
+use `hermes-blind` in place of `uvx hermes-blind==0.5.0`.
+
+**If it finds none,** it writes nothing. You may have started the session in
+another folder. Go there and run it again. If the folder was moved or renamed
+since, choose a log under `~/.claude/projects/` yourself, open it to check that
+it is yours, and pass it with `--session`.
 
 **What it cannot tell apart.** It compares folder paths only. Projects that used
 the same path, such as `/workspace` in two containers that share one `~/.claude`,
-look the same. A session forked from another project is listed too, and its
-first request comes from that project. If Claude Code runs with
-`CLAUDE_CONFIG_DIR`, its logs are in that folder. Set the same value in this
-terminal first.
+look the same. A session forked from another project counts too, and its first
+request comes from that project.
 
-**Do not use `--latest` in 0.4.2 if you have more than one project.** It can
-write another project's request to `recovery.md`, even with `--cwd`. Claude
-Code keeps the logs of folders such as `blue/api` and `blue-api` in one place,
-and 0.4.2 takes the newest without checking which folder it came from.
+If Claude Code runs with `CLAUDE_CONFIG_DIR`, its logs are in that folder. Set
+the same value in this terminal first:
+
+```bash
+export CLAUDE_CONFIG_DIR='/path/to/claude-folder'
+```
 
 **Codex: find the log first.** Its logs are not sorted by project. This lists
 the three newest ones and the folder each session started in:
@@ -238,13 +231,13 @@ The `--turn` value is a label for the recovery artifact. Blind does not automati
 
 ## Session discovery
 
-`--latest` chooses the newest usable log that contains a user turn. In 0.4.2 that can be another project's log:
+`--latest` chooses the newest usable log that contains a user turn. Unless you limit it, that can be another project's log:
 
 - Codex logs are searched for every project, with or without `--cwd`.
 - Without `--cwd`, the Claude Code search falls back to every project if it finds nothing for the current folder.
-- With `--cwd`, it stays in that folder's log directory. Folders such as `blue/api` and `blue-api` share one, so the log can still be from the other project.
+- With `--latest --format claude --cwd .`, it uses only Claude Code logs that record exactly that folder as their start, and stops if there is none. Before 0.5.0 it could take a log from `blue-api` when you asked for `blue/api`. Without `--format claude`, it can still use a Codex log from another project.
 
-[Find the log and pass it with `--session`](#recover-a-long-agent-session) instead.
+For Claude Code, use `--latest --format claude --cwd .`. For Codex, [find the log and pass it with `--session`](#recover-a-long-agent-session).
 
 It honors:
 
@@ -300,8 +293,12 @@ codex plugin add hermes-blind@hermes-blind
 ### Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.2
+gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.5.0
 ```
+
+This install stays at v0.5.0. To move to another release, run
+`gemini extensions uninstall hermes-blind`, then install it again with the new
+version.
 
 Important boundary: **Gemini CLI can host the Hermes Blind skill, but Hermes Blind does not currently recover Gemini session logs.** From Gemini, the skill can operate on a Claude Code or Codex session you name.
 

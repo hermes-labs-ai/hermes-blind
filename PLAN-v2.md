@@ -53,8 +53,7 @@ infrastructure change.
 per-turn-refreshed scaffold can carry working state across stateless inference:
 in the 20-turn continuity run, the scaffold-only arm scored 0.846 on recall
 probes versus 0.000 for the no-context arm (n=15 sessions per arm). The earlier
-information-flow (transfer-entropy) reading of that run was a code artifact and
-is retracted; see the LangQuant experiment record (docs/EXPERIMENTS.md there). HERMES-BLIND tests the
+information-flow reading of that run was a code artifact and is retracted; see the LangQuant experiment record (docs/EXPERIMENTS.md there). HERMES-BLIND tests the
 *suppression dual* — whether scaffolds can actively push state out. If this works, it's a new primitive in the
 scaffold-theory toolkit, not just a product.
 

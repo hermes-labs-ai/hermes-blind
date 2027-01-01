@@ -15,10 +15,12 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from hermes_blind import __version__
 from hermes_blind.apply import main
 
 SKILL_PATH = Path(__file__).parent.parent / ".claude" / "skills" / "hermes-blind" / "SKILL.md"
@@ -124,14 +126,15 @@ def test_documented_recovery_commands_keep_the_whole_first_message(name):
     text = (ROOT / name).read_text(encoding="utf-8").replace("\\\n", " ")
     commands = [
         line for line in text.splitlines()
-        if re.search(r"hermes-blind apply .*--(latest|session) |hermes-agent-hook --at-turn|hermes_blind\.evidence --", line)
+        if re.search(r"hermes-blind(==\S+)? apply .*--(latest|session) |hermes-agent-hook --at-turn|hermes_blind\.evidence --", line)
     ]
     assert commands, f"{name} documents no recovery command"
     for command in commands:
         assert "--anchor-mode full" in command, f"{name}: {command.strip()}"
-        assert "--latest" not in command, (
-            f"{name}: 0.4.2 can pick another project's log: {command.strip()}"
-        )
+        if "--latest" in command:
+            # Before 0.5.0 the same options could pick another project's log.
+            assert f"uvx hermes-blind=={__version__} apply" in command, command
+            assert "--format claude --cwd . " in command, command
 
 
 def _claude_log(home, cwd, name, text, mtime, first=()):
@@ -152,7 +155,7 @@ def _claude_log(home, cwd, name, text, mtime, first=()):
 
 
 @pytest.mark.parametrize("shell", ["bash", "zsh"])
-@pytest.mark.parametrize("name", [n for n in DOCS_WITH_COMMANDS if n != "llms.txt"])
+@pytest.mark.parametrize("name", [n for n in DOCS_WITH_COMMANDS if n.endswith("SKILL.md")])
 def test_documented_steps_never_recover_another_projects_request(tmp_path, capsys, name, shell):
     """Follow the copied steps with two projects whose logs share a directory."""
     if not shutil.which(shell):
@@ -215,3 +218,57 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     assert main([values.get(arg, arg) for arg in shlex.split(line)[2:]]) == 0
     recovered = out.read_text(encoding="utf-8") + "".join(capsys.readouterr())
     assert "My request." in recovered and "Private request" not in recovered
+
+
+@pytest.mark.parametrize("shell", ["bash", "zsh"])
+@pytest.mark.parametrize("name", ["README.md", "llms.txt"])
+def test_documented_latest_command_never_recovers_another_projects_request(tmp_path, name, shell):
+    """Run the copied command, as this source, in both folders that share a log directory."""
+    if not shutil.which(shell):
+        pytest.skip(f"no {shell}")
+    tmp_path = tmp_path.resolve()
+    home, mine, other = tmp_path / "home", tmp_path / "blue" / "api", tmp_path / "blue-api"
+    mine.mkdir(parents=True)
+    other.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(mine, target_is_directory=True)
+    _claude_log(home, other, "b.jsonl", "Private request.", 9_000)
+
+    text = (ROOT / name).read_text(encoding="utf-8").replace("\\\n", " ")
+    line = next(ln.strip() for ln in text.splitlines() if "apply --latest" in ln)
+    runner = f"uvx hermes-blind=={__version__} "
+    assert line.startswith(runner)
+    assert line.endswith(" --out recovery.md")
+    command = line.replace(runner, f"{shlex.quote(sys.executable)} -m hermes_blind ").removesuffix(" --out recovery.md")
+
+    def recovered(cwd, before=""):
+        return subprocess.run(
+            [shell, "-c", f"cd {shlex.quote(str(cwd))} && {before}{command}"],
+            env={"HOME": str(home), "PATH": os.environ["PATH"], "PYTHONPATH": str(ROOT / "src")},
+            capture_output=True, text=True,
+        )
+
+    def stopped(cwd):
+        run = recovered(cwd)
+        assert run.returncode == 1 and run.stdout == "" and "--session" in run.stderr, run
+        return True
+
+    assert stopped(mine), "only the other project has a log"
+    log = _claude_log(home, mine, "a.jsonl", "My request.", 1_000)
+    for folder in (mine, link):
+        run = recovered(folder)
+        assert "My request." in run.stdout and str(log) in run.stderr, run
+        assert "Private" not in run.stdout + run.stderr
+
+    other.rename(tmp_path / "moved")
+    other.symlink_to(mine, target_is_directory=True)
+    assert "My request." in recovered(mine).stdout
+    assert stopped(tmp_path / "moved"), "a moved folder is not guessed"
+
+    if name == "README.md":
+        config = tmp_path / "it is [1]"
+        (home / ".claude").rename(config)
+        export = next(ln for ln in text.splitlines() if ln.startswith("export CLAUDE_CONFIG_DIR="))
+        assert stopped(mine)
+        before = export.replace("/path/to/claude-folder", str(config)) + "\n"
+        assert "My request." in recovered(mine, before).stdout

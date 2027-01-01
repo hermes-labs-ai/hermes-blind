@@ -105,6 +105,16 @@ def _uvx_specs() -> list[str]:
     return _specs(_UVX_SPEC)
 
 
+def test_every_documented_pin_names_this_version():
+    """A stale pin installs an old skill or an old lookup."""
+    version = _pyproject_field("version")
+    docs = ["README.md", "llms.txt", "claude-plugin/README.md", "skills/hermes-blind/SKILL.md"]
+    pattern = r"hermes-blind==([0-9.]+[0-9])|--ref v([0-9.]+[0-9])|hermes-blind/blob/v([0-9.]+[0-9])/"
+    for name in docs:
+        pins = ["".join(m) for m in re.findall(pattern, (ROOT / name).read_text(encoding="utf-8"))]
+        assert pins and set(pins) == {version}, f"{name}: {pins}"
+
+
 def test_skill_uvx_runner_pins_the_released_version():
     """An unpinned `uvx`/`pipx install hermes-blind` would fetch the newest release."""
     from packaging.requirements import Requirement

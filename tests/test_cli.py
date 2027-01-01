@@ -5,6 +5,8 @@ import json
 from contextlib import nullcontext
 from importlib.resources import files
 
+import pytest
+
 from hermes_blind.cli import main
 
 
@@ -15,6 +17,15 @@ def test_help_lists_public_operations(capsys):
     assert "hermes-blind apply" in out
     assert "hermes-blind hermes-agent-hook" in out
     assert "experiment" not in out
+
+
+def test_cwd_help_promises_to_stop_only_with_format_claude(capsys):
+    """Without --format claude, a Codex log from another project can still be used."""
+    with pytest.raises(SystemExit):
+        main(["apply", "--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    assert "With --format claude, stop and write nothing if none is." in text
+    assert text.count("write nothing") == 1
 
 
 def test_unknown_subcommand_is_usage_error(capsys):
