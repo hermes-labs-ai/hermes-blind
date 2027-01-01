@@ -117,16 +117,16 @@ needs Python 3:
 python3 -I -c '
 import glob, json, os
 found = []
-for log in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")), key=os.path.getmtime, reverse=True):
+for log in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
     try:
         for record in map(json.loads, open(log, encoding="utf-8")):
             if "cwd" in record or record["type"] == "user":
                 if os.path.samefile(record["cwd"], "."):
-                    found.append(log)
+                    found.append((os.path.getmtime(log), log))
                 break
     except (KeyError, OSError, TypeError, ValueError):
         pass  # This log does not show where it started. Leave it out.
-print("\n".join(found[:3]) or "No log found for this folder.")
+print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log found for this folder.")
 '
 ```
 

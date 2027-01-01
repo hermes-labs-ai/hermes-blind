@@ -190,7 +190,10 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     for index, line in enumerate(('{"type":"us', '{"type":"user","message":{"content":"x"}}', "[1]", "null")):
         unclear = _claude_log(home, mine, f"unclear-{index}.jsonl", "Unclear request.", 20_000)
         unclear.write_text(line + "\n" + unclear.read_text(encoding="utf-8"), encoding="utf-8")
+    (log.parent / "gone.jsonl").symlink_to(tmp_path / "missing.jsonl")
     assert found(mine) == [str(log)], "a log with an unclear start is left out"
+    newer = _claude_log(home, mine, "0.jsonl", "My newer request.", 5_000)
+    assert found(mine) == [str(newer), str(log)], "newest first"
 
     line = next(ln.strip() for ln in text.splitlines() if ln.strip().startswith("hermes-blind apply --session"))
     out = tmp_path / "recovery.md"
