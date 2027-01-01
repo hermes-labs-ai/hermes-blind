@@ -143,11 +143,28 @@ the same value in this terminal first:
 export CLAUDE_CONFIG_DIR='/path/to/claude-folder'
 ```
 
-**Codex: find the log first.** Its logs are not sorted by project. This lists
-the three newest ones and the folder each session started in:
+**Codex worktrees (source build only, unavailable in 0.5.0).** Check
+`hermes-blind apply --help` for `--codex-cwd`. From the folder where you
+started Codex, run the following command.
 
 ```bash
-ls -t ~/.codex/sessions/*/*/*/rollout-*.jsonl | head -3 | while read -r log; do
+hermes-blind apply --latest --codex-cwd . --anchor-mode full
+```
+
+Blind prints the first request from the newest usable Codex log started in
+that exact folder. It reads the first record's `session_meta.payload.cwd`
+before looking for a user turn. A newer session in another worktree or a
+subdirectory is skipped. A later change of folder cannot qualify a session.
+If nothing matches or two matches tie for newest, choose a file with
+`--session`. Reusing the same path for a different project can still give
+you the wrong request.
+
+**Codex on 0.5.0:** find the log first. Use the same `CODEX_HOME` as your
+Codex session. This lists only the three newest logs across all projects
+and may miss yours:
+
+```bash
+ls -t "${CODEX_HOME:-$HOME/.codex}"/sessions/*/*/*/rollout-*.jsonl | head -3 | while read -r log; do
   echo "$log"
   head -n 1 "$log" | grep -o '"cwd": *"[^"]*"' | head -n 1
 done
@@ -233,17 +250,18 @@ The `--turn` value is a label for the recovery artifact. Blind does not automati
 
 `--latest` chooses the newest usable log that contains a user turn. Unless you limit it, that can be another project's log:
 
-- Codex logs are searched for every project, with or without `--cwd`.
+- By default Codex logs are searched for every project. `--cwd` alone does not filter them.
 - Without `--cwd`, the Claude Code search falls back to every project if it finds nothing for the current folder.
 - With `--latest --format claude --cwd .`, it uses only Claude Code logs that record exactly that folder as their start, and stops if there is none. Before 0.5.0 it could take a log from `blue-api` when you asked for `blue/api`. Without `--format claude`, it can still use a Codex log from another project.
 
-For Claude Code, use `--latest --format claude --cwd .`. For Codex, [find the log and pass it with `--session`](#recover-a-long-agent-session).
+For Claude Code, use `--latest --format claude --cwd .`. For Codex, [choose a worktree or pass the log with `--session`](#recover-a-long-agent-session).
 
 It honors:
 
 - `CLAUDE_CONFIG_DIR`
 - `CODEX_HOME`
 - `--cwd PATH`
+- `--codex-cwd PATH` (source build only, implies Codex and requires `--latest`)
 
 If two logs have the same modification time or nothing matches, Blind exits without writing a file.
 

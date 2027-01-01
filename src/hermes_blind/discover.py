@@ -22,6 +22,9 @@ used if the folder recorded inside it is that directory. The two paths are
 compared as text, never by what is at the recorded path today: a project can
 move away and leave a link to another project in its place.
 
+An explicit ``--codex-cwd`` limits discovery to Codex rollouts whose first
+record identifies that exact start folder. Later turns can change directories.
+
 Nothing is guessed: when no candidate is found, or when the two newest
 candidates are indistinguishable, discovery refuses and says what to pass
 instead.
@@ -175,9 +178,23 @@ def _start_folder(path: Path) -> str | None:
     return None
 
 
-def _folder_reason(path: Path, wanted: str) -> str | None:
+def _codex_start_folder(path: Path) -> str | None:
+    """Read only the initial session metadata, never infer a folder from a turn."""
+    try:
+        with path.open("rb") as lines:
+            header = json.loads(next(line for line in lines if line.strip()).decode("utf-8"))
+    except (OSError, ValueError, StopIteration, RecursionError):
+        return None
+    if not isinstance(header, dict) or header.get("type") != "session_meta":
+        return None
+    payload = header.get("payload")
+    folder = payload.get("cwd") if isinstance(payload, dict) else None
+    return folder if isinstance(folder, str) and os.path.isabs(folder) else None
+
+
+def _folder_reason(path: Path, wanted: str, *, codex: bool = False) -> str | None:
     """Why ``path`` is not confirmed as a session started in ``wanted``."""
-    recorded = _start_folder(path)
+    recorded = _codex_start_folder(path) if codex else _start_folder(path)
     if recorded is None:
         return "does not show which folder it started in"
     if recorded != wanted:
@@ -241,6 +258,8 @@ def discover_latest(
     fmt: str = "auto",
     cwd: Path | None = None,
     env: dict[str, str] | None = None,
+    *,
+    codex_cwd: Path | None = None,
 ) -> Discovery:
     """Choose the most recently modified session log that carries a user turn.
 
@@ -250,7 +269,8 @@ def discover_latest(
     used, and a search that finds nothing for it widens to every project
     directory. An explicit ``cwd`` never widens, and a Claude Code log must
     record exactly that path as the folder its session started in. Codex
-    rollouts are not per-project and are always searched whole.
+    rollouts are global by default. An explicit ``codex_cwd`` selects Codex
+    alone and requires the recorded start folder to match the requested path.
 
     Raises :class:`DiscoveryError` when nothing is found, when no candidate
     carries a user turn and passes the folder check, or when the two newest candidates share a
@@ -258,6 +278,10 @@ def discover_latest(
     """
     if fmt not in FORMATS:
         raise ValueError(f"unknown format {fmt!r}; choose auto, claude, or codex")
+    if codex_cwd is not None:
+        if fmt == "claude" or cwd is not None:
+            raise ValueError("codex_cwd requires a Codex-only search without cwd")
+        fmt = "codex"
     searched: list[str] = []
     pools: list[tuple[str, str, list[Path]]] = []
     if fmt in ("auto", "claude"):
@@ -274,6 +298,8 @@ def discover_latest(
                 continue
             entries.append((mtime, path, pool_fmt, scope))
     if not entries:
+        if codex_cwd is not None:
+            raise DiscoveryError("no Codex session log found. Pass --session <path> explicitly.")
         looked = "\n".join(f"  {location}" for location in searched)
         raise DiscoveryError(
             "no session log found. Looked in:\n"
@@ -285,14 +311,21 @@ def discover_latest(
     entries.sort(key=lambda entry: (-entry[0], str(entry[1])))
 
     # Claude Code records the real path, without symlinks, of the folder it runs in.
-    wanted = os.path.realpath(Path(cwd).expanduser()) if cwd is not None else None
+    target = codex_cwd if codex_cwd is not None else cwd
+    wanted = os.path.realpath(Path(target).expanduser()) if target is not None else None
     unconfirmed = False
     skipped = 0
     skipped_logs: list[SkippedLog] = []
     chosen: tuple[int, Path, str, str] | None = None
     runner_up: tuple[int, Path, str, str] | None = None
     for entry in entries:
-        reason = _skip_reason(entry[1], entry[2])
+        if codex_cwd is not None and chosen is not None and entry[0] < chosen[0]:
+            break  # No older log can tie. Avoid reading its contents.
+        reason = None
+        if codex_cwd is not None and wanted is not None:
+            reason = _folder_reason(entry[1], wanted, codex=True)
+        if reason is None:
+            reason = _skip_reason(entry[1], entry[2])
         if reason is None and wanted is not None and entry[2] == "claude":
             reason = _folder_reason(entry[1], wanted)
             unconfirmed = unconfirmed or reason is not None
@@ -308,6 +341,12 @@ def discover_latest(
         runner_up = entry
         break
 
+    if chosen is None and codex_cwd is not None:
+        raise DiscoveryError(
+            "no usable Codex log confirmed in the requested folder.\n"
+            f"{_skipped_lines(skipped_logs, skipped)}"
+            "Pass --session <path> to name one explicitly."
+        )
     if chosen is None and unconfirmed:
         raise DiscoveryError(
             f"found {len(entries)} session log(s) but could not confirm that any "
@@ -326,8 +365,8 @@ def discover_latest(
         raise DiscoveryError(
             "two session logs share the newest modification time, so the "
             "current one cannot be identified:\n"
-            f"  {chosen[1]}\n"
-            f"  {runner_up[1]}\n"
+            f"  {chosen[1].name if codex_cwd is not None else chosen[1]}\n"
+            f"  {runner_up[1].name if codex_cwd is not None else runner_up[1]}\n"
             "Pass --session <path> to name one explicitly."
         )
     return Discovery(
@@ -351,9 +390,9 @@ def _skipped_lines(logs: list[SkippedLog] | tuple[SkippedLog, ...], total: int) 
     return "".join(lines)
 
 
-def describe(found: Discovery) -> str:
+def describe(found: Discovery, *, basename_only: bool = False) -> str:
     """The chosen log, for stderr; skipped newer logs follow on indented lines."""
-    line = f"using {found.fmt} session log: {found.path}"
+    line = f"using {found.fmt} session log: {found.path.name if basename_only else found.path}"
     if found.skipped:
         line += f" ({found.skipped} newer log(s) skipped)"
         line += "\n" + _skipped_lines(found.skipped_logs, found.skipped).rstrip("\n")

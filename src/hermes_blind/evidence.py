@@ -404,6 +404,11 @@ def main(argv: list[str] | None = None) -> int:
              "Mutually exclusive with --session.",
     )
     parser.add_argument(
+        "--codex-cwd", metavar="PATH",
+        help="With --latest, search only Codex logs started in this exact folder. "
+             "Requires a matching session_meta header. Never falls back to other projects.",
+    )
+    parser.add_argument(
         "--cwd",
         help="With --latest, use only Claude Code logs whose first recorded folder "
              "is exactly this path, as `apply --cwd` does. Codex logs are not filtered.",
@@ -417,6 +422,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.turn < 1:
         parser.error("--turn must be at least 1")
 
+    if args.codex_cwd is not None:
+        if not args.codex_cwd or not args.latest or args.cwd is not None or args.fmt == "claude":
+            parser.error("--codex-cwd requires a path and --latest without --cwd or --format claude")
     if args.cwd == "":
         parser.error("--cwd must not be empty")
     if args.cwd and not args.latest:
@@ -430,12 +438,13 @@ def main(argv: list[str] | None = None) -> int:
         try:
             found = discover_latest(
                 fmt=args.fmt,
+                codex_cwd=Path(args.codex_cwd) if args.codex_cwd else None,
                 cwd=Path(args.cwd).expanduser() if args.cwd else None,
             )
         except DiscoveryError as error:
             print(f"hermes-blind evidence: {error}", file=sys.stderr)
             return 1
-        print(f"hermes-blind evidence: {describe(found)}", file=sys.stderr)
+        print(f"hermes-blind evidence: {describe(found, basename_only=args.codex_cwd is not None)}", file=sys.stderr)
         session, fmt = found.path, found.fmt
     else:
         session = Path(args.session)

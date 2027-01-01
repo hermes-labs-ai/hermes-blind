@@ -131,7 +131,12 @@ def test_documented_recovery_commands_keep_the_whole_first_message(name):
     assert commands, f"{name} documents no recovery command"
     for command in commands:
         assert "--anchor-mode full" in command, f"{name}: {command.strip()}"
-        if "--latest" in command:
+        if "--latest" in command and "--codex-cwd" in command:
+            # Earlier CLIs reject this new flag before discovery. Keep the
+            # source-only example out of skills pinned to a released wheel.
+            assert name == "README.md"
+            assert command == "hermes-blind apply --latest --codex-cwd . --anchor-mode full"
+        elif "--latest" in command:
             # Before 0.5.0 the same options could pick another project's log.
             assert f"uvx hermes-blind=={__version__} apply" in command, command
             assert "--format claude --cwd . " in command, command

@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/). The 0.x line remains experimental;
 minor versions may change the public surface before 1.0.
 
+## [Unreleased]
+
+- For Codex sessions in separate worktrees, use
+  `hermes-blind apply --latest --codex-cwd . --anchor-mode full`.
+  Both `apply` and `python -m hermes_blind.evidence` accept `--codex-cwd PATH`.
+  The lookup checks the initial session metadata and skips logs whose
+  start folder it cannot confirm. Existing `--cwd` behavior is unchanged.
+
 ## [0.5.0] — 2027-01-01
 
 `--latest --format claude --cwd PATH` can now stop where 0.4.2 picked a log, so

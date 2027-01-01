@@ -639,11 +639,16 @@ def main(argv: list[str] | None = None) -> int:
         "--latest",
         action="store_true",
         help="Recovery mode on the newest log with a user turn, which can be "
-             "from another session or project. Codex logs are always searched "
+             "from another session or project. By default Codex logs are searched "
              "for all projects. For Claude Code, add --format claude --cwd "
              "PATH to use only sessions started in PATH. Honors "
              "CLAUDE_CONFIG_DIR and CODEX_HOME. Mutually exclusive with "
              "--session.",
+    )
+    p.add_argument(
+        "--codex-cwd", metavar="PATH",
+        help="With --latest, search only Codex logs started in this exact folder. "
+             "Requires a matching session_meta header. Never falls back to other projects.",
     )
     p.add_argument(
         "--cwd",
@@ -692,6 +697,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.turn < 1:
         p.error("--turn must be at least 1")
 
+    if args.codex_cwd is not None:
+        if not args.codex_cwd or not args.latest or args.cwd is not None or args.fmt == "claude":
+            p.error("--codex-cwd requires a path and --latest without --cwd or --format claude")
     if args.cwd == "":
         p.error("--cwd must not be empty")
     if args.cwd and not args.latest:
@@ -706,12 +714,13 @@ def main(argv: list[str] | None = None) -> int:
         try:
             found = discover_latest(
                 fmt=args.fmt,
+                codex_cwd=Path(args.codex_cwd) if args.codex_cwd else None,
                 cwd=Path(args.cwd).expanduser() if args.cwd else None,
             )
         except DiscoveryError as e:
             print(f"hermes-blind apply: {e}", file=sys.stderr)
             return 1
-        print(f"hermes-blind apply: {describe(found)}", file=sys.stderr)
+        print(f"hermes-blind apply: {describe(found, basename_only=args.codex_cwd is not None)}", file=sys.stderr)
         session, fmt = found.path, found.fmt
     elif args.session:
         session = Path(args.session).expanduser()
