@@ -124,9 +124,10 @@ def _files(directory: Path, pattern: str) -> list[Path]:
 def _skip_reason(path: Path, fmt: str) -> str | None:
     """Why ``path`` cannot be the current session, or ``None`` if it can.
 
-    A usable log has at least one user turn according to the existing parser,
-    or a goal set in Codex. If that goal's text is missing, recovery stops and
-    says so, which is safer than moving on to another session's log.
+    A usable log has at least one user turn according to the existing parser.
+    A log that holds only commands such as /clear or text that the app wrote
+    counts too: it can be the current session. Recovery then stops and says so
+    instead of moving on to another session's log.
     A sub-agent-only log and an empty log have none; an unreadable file or one
     that is not valid UTF-8 cannot be read at all. Lines that are not valid
     JSON are skipped by the parser, so they are only mentioned when they are
@@ -136,7 +137,7 @@ def _skip_reason(path: Path, fmt: str) -> str | None:
     stats = ParseStats()
     generator = iterator(path, stats)
     try:
-        if next(generator, None) is not None or stats.set_goal is not None:
+        if next(generator, None) is not None or stats.automatic:
             return None
     except (OSError, UnicodeDecodeError):
         return "unreadable (cannot be read or is not valid UTF-8)"

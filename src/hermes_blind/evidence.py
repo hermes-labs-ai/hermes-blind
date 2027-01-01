@@ -45,6 +45,7 @@ from hermes_blind.apply import (
     _iter_user_texts_codex,
     _sniff_format,
     build_anchor,
+    no_request_reason,
 )
 
 ENVELOPE = "hermes.reliability-lab.result/1"
@@ -326,14 +327,14 @@ def envelope_for(
             anchor_mode=anchor_mode,
             session_name=name,
             session_label="session file",
-            set_goal=stats.set_goal,
+            notes=stats.notes,
         )
     except ValueError as error:
         findings.append(
             finding(
                 "input.error",
                 "fail",
-                f"{error}",
+                f"{error}{no_request_reason(stats)}",
                 "The product's own error: hermes-blind apply exits 1 with this message. "
                 "There is no first turn to anchor on, so nothing is invented.",
                 f"session:{name}",
