@@ -13,14 +13,15 @@ Two modes:
 
 2. Build a recovery scaffold for a Claude Code or Codex session JSONL:
 
-       hermes-blind apply --latest --anchor-mode full --turn 9 --out recovered.md
+       hermes-blind apply --latest --format claude --cwd "$PWD" \\
+                          --anchor-mode full --turn 9 --out recovered.md
        hermes-blind apply --session ~/.claude/projects/<id>.jsonl \\
                           --anchor-mode full --turn 9 --out recovered.md
 
    Reads the session JSONL and emits a markdown recovery block from the first
    user turn: the whole text with ``--anchor-mode full``, or only its
-   goal-carrying sentences by default. A block that leaves text out says how
-   much. Deterministic — no model or network call. The output can contain
+   goal-carrying sentences by default. A block that does not hold the whole
+   text says so. Deterministic — no model or network call. The output can contain
    user text; inspect it before sharing.
 
    ``--latest`` finds this session's log instead of being handed one; see
@@ -365,24 +366,17 @@ def unmatched_sentences(text: str) -> list[str]:
     return [s for s in _split_sentences(text) if not _GOAL_VERB_RE.search(s)]
 
 
-def _sentences_left_out(text: str, opening: str, goals: list[str]) -> int:
-    """How many sentences of turn-1 text the anchor does not show in full.
+def _shows_whole_text(text: str, stated_goal: str, additional: list[str]) -> bool:
+    """Whether the stated goal and the goals listed after it are all of ``text``.
 
-    ``opening`` is the prefix of ``text`` shown as stated_goal and ``goals`` are
-    the sentences listed after it. A sentence that either one cuts short counts
-    as left out. A later exact repeat of a shown sentence does not.
+    Exact on purpose: case, punctuation and line breaks count, because any of
+    them can carry a rule. The one exception is a full stop at the end of the
+    stated goal, which the anchor never prints.
     """
-    def key(sentence: str) -> str:
-        return sentence.rstrip(".!?").casefold()
-
-    sentences = _split_sentences(text)
-    shown = {key(goal) for goal in goals}
-    shown.update(
-        key(sentence)
-        for sentence, start in zip(sentences, _split_sentences(opening), strict=False)
-        if key(sentence) == key(start)
+    return bool(stated_goal) and text in (
+        " ".join([stated_goal, *additional]),
+        " ".join([f"{stated_goal}.", *additional]),
     )
-    return sum(key(sentence) not in shown for sentence in sentences)
 
 
 def build_recovery_scaffold(
@@ -407,7 +401,7 @@ def build_recovery_scaffold(
     JSONL), "codex" (Codex rollout JSONL), or "auto" (sniff first line).
     ``session_name`` overrides the filename displayed for a bundled resource.
 
-    A scaffold that does not show all of turn 1 says how much it left out.
+    A scaffold that does not show all of turn 1 says so.
 
     Emits a scaffold compatible with the v1 anchor-template — the next turn
     can prepend this block to re-anchor on the original intent.
@@ -467,7 +461,7 @@ class AnchorResult:
     turn: int
     session_name: str
     markdown: str
-    left_out: str = ""
+    incomplete: str = ""
 
 
 def build_recovery_scaffold_from_user_texts(
@@ -541,7 +535,7 @@ def build_anchor(
             anchor_lines.extend(
                 f"  {i}. {g}" for i, g in enumerate(additional, 1)
             )
-    left_out = ""
+    incomplete = ""
     if anchor_mode == "full":
         full = first[:_MAX_FULL_CHARS]
         full_truncated = len(first) > _MAX_FULL_CHARS
@@ -557,22 +551,18 @@ def build_anchor(
         anchor_lines.append(full + suffix)
         anchor_lines.append(fence)
         if full_truncated:
-            left_out = (
+            incomplete = (
                 f"the last {len(first) - _MAX_FULL_CHARS:,} of {len(first):,} characters "
-                f"of the first message (limit {_MAX_FULL_CHARS:,}). "
-                "Read the rest in the original message."
+                "of the first message are missing. Read them in the original message."
             )
-    else:
-        count = _sentences_left_out(first, first[:end], additional)
-        if count:
-            sentences = len(_split_sentences(first))
-            left_out = (
-                f"{count} of {sentences} sentence{'s' if sentences != 1 else ''} "
-                "of the first message, missing or cut short. "
-                f"Use --anchor-mode full to keep up to {_MAX_FULL_CHARS:,} characters."
-            )
-    if left_out:
-        anchor_lines.append(f"- left out: {left_out}")
+    elif not _shows_whole_text(first, stated_goal, additional):
+        incomplete = (
+            "this is not the whole first message. Rules, other text or line breaks "
+            "may be missing. Use --anchor-mode full to keep the message as written, "
+            f"up to {_MAX_FULL_CHARS:,} characters."
+        )
+    if incomplete:
+        anchor_lines.append(f"- incomplete: {incomplete}")
 
     lines = [
         f"# Recovery scaffold (anchor-extracted from turn 1, applied at turn {turn})",
@@ -605,7 +595,7 @@ def build_anchor(
         turn=turn,
         session_name=session_name,
         markdown="\n".join(lines) + "\n",
-        left_out=left_out,
+        incomplete=incomplete,
     )
 
 
@@ -648,16 +638,18 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument(
         "--latest",
         action="store_true",
-        help="Recovery mode on this session's log, found automatically: the "
-             "newest log under ~/.claude/projects/<this directory> (or "
-             "~/.codex/sessions), skipping logs with no user turn. Honors "
+        help="Recovery mode on the newest log with a user turn, which can be "
+             "from another session or project. Codex logs are always searched "
+             "for all projects. For Claude Code, add --format claude --cwd "
+             "PATH to stay in one project. Check the printed path. Honors "
              "CLAUDE_CONFIG_DIR and CODEX_HOME. Mutually exclusive with "
              "--session.",
     )
     p.add_argument(
         "--cwd",
         help="Project directory whose Claude Code log --latest should look "
-             "for. Default: the current directory.",
+             "for, and no other. Without it, --latest starts with the current "
+             "directory and falls back to all projects.",
     )
     p.add_argument(
         "--turn", type=int, default=9,
@@ -683,7 +675,7 @@ def main(argv: list[str] | None = None) -> int:
              "opening and up to 12 sentences with a goal word such as 'fix' "
              "or 'test', and can leave out rules such as 'do not ...'. "
              "'first-sentence' keeps up to 240 characters. The output says "
-             "how much was left out.",
+             "so when it does not hold the whole message.",
     )
     p.add_argument(
         "--format", default="auto", dest="fmt",
@@ -756,8 +748,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {args.out}", file=sys.stderr)
         else:
             sys.stdout.write(anchor.markdown)
-        if anchor.left_out:
-            print(f"hermes-blind apply: left out {anchor.left_out}", file=sys.stderr)
+        if anchor.incomplete:
+            print(f"hermes-blind apply: incomplete: {anchor.incomplete}", file=sys.stderr)
         return 0
 
     prompt = args.prompt if args.prompt is not None else sys.stdin.read()
