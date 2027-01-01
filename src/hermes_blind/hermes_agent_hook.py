@@ -24,7 +24,7 @@ def _content_text(content: Any) -> str:
         for part in content
         if isinstance(part, dict)
         and isinstance(part.get("text"), str)
-        and part.get("type") in {"text", "input_text"}
+        and part.get("type") in ("text", "input_text")
     )
 
 
@@ -35,14 +35,19 @@ def recovery_context_from_payload(
     anchor_mode: str = "goals",
 ) -> str | None:
     """Return one recovery context block, or ``None`` to fail open."""
-    if not isinstance(payload, dict) or payload.get("hook_event_name") != "pre_llm_call":
-        return None
+    return _context_or_reason(payload, at_turn, anchor_mode)[0]
+
+
+def _context_or_reason(payload: Any, at_turn: int, anchor_mode: str) -> tuple[str | None, str]:
+    """The context block, or ``None`` and why. The reason never quotes the payload."""
+    if not isinstance(payload, dict):
+        return None, "the input is not a JSON object"
+    if payload.get("hook_event_name") != "pre_llm_call":
+        return None, "the event is not pre_llm_call"
     extra = payload.get("extra")
-    if not isinstance(extra, dict):
-        return None
-    history = extra.get("conversation_history")
+    history = extra.get("conversation_history") if isinstance(extra, dict) else None
     if not isinstance(history, list):
-        return None
+        return None, "there is no conversation history"
 
     user_texts = []
     for message in history:
@@ -61,17 +66,19 @@ def recovery_context_from_payload(
         if not user_texts or user_texts[-1] != current:
             user_texts.append(current)
 
+    if not user_texts:
+        return None, "the conversation holds no user text"
     if len(user_texts) != at_turn:
-        return None
+        return None, f"this is turn {len(user_texts)}, --at-turn is {at_turn}"
     try:
         return build_recovery_scaffold_from_user_texts(
             user_texts,
             at_turn,
             anchor_mode=anchor_mode,
             session_name="Hermes Agent conversation",
-        )
+        ), ""
     except ValueError:
-        return None
+        return None, "the conversation holds no request"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -79,9 +86,16 @@ def main(argv: list[str] | None = None) -> int:
         prog="hermes-blind hermes-agent-hook",
         description="Inject a Blind recovery anchor through Hermes Agent's pre_llm_call hook.",
     )
+
+    def parse_turn(value):  # Unlike type=int, this does not repeat the value.
+        try:
+            return int(value)
+        except ValueError:
+            parser.exit(2, "hermes-blind hermes-agent-hook: --at-turn must be an integer\n")
+
     parser.add_argument(
         "--at-turn",
-        type=int,
+        type=parse_turn,
         required=True,
         help="User-chosen turn at which to inject once; this is not an automatic drift threshold.",
     )
@@ -95,16 +109,19 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--at-turn must be at least 1")
 
     try:
-        payload = json.load(sys.stdin)
-    except (json.JSONDecodeError, OSError):
+        # Read bytes: the default stdin can let invalid UTF-8 through.
+        payload = json.loads(
+            sys.stdin.buffer.read().decode("utf-8") if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+        )
+    except (ValueError, OSError):  # Not JSON, or not UTF-8.
         payload = None
-    context = recovery_context_from_payload(
-        payload,
-        at_turn=args.at_turn,
-        anchor_mode=args.anchor_mode,
-    )
+    context, reason = _context_or_reason(payload, args.at_turn, args.anchor_mode)
     json.dump({"context": context} if context else {}, sys.stdout, ensure_ascii=False)
     sys.stdout.write("\n")
+    # Hermes Agent keeps stderr of a hook that exits 0 in its debug log, and
+    # `hermes hooks test` prints it. The model never gets it.
+    if reason and sys.stderr:
+        sys.stderr.write(f"hermes-blind hermes-agent-hook: no anchor added: {reason}\n")
     return 0
 
 

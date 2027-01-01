@@ -8,12 +8,13 @@ and writes a compact, inspectable recovery anchor. It is deterministic,
 makes no model calls, and sends no network requests
 (https://github.com/hermes-labs-ai/hermes-blind).
 
-1. Pick a runner: if `hermes-blind --help` works, use the bare `hermes-blind`
-   command below. Otherwise prefer `uvx hermes-blind==0.5.1` (zero-install,
-   no PATH changes) over `pipx install hermes-blind==0.5.1` unless the user
+1. Pick a runner: if `hermes-blind --version` prints 0.5.1 or later, use the
+   bare `hermes-blind` command below. Older versions can take `/clear` or
+   Codex's own text for the request. Otherwise prefer `uvx hermes-blind==0.5.2` (zero-install,
+   no PATH changes) over `pipx install hermes-blind==0.5.2` unless the user
    wants it installed persistently. Keep the exact version pin on either so
    neither fetches an unreviewed newer release. Keep using whichever runner
-   you picked for the rest of these steps — `uvx hermes-blind==0.5.1 --help`
+   you picked for the rest of these steps — `uvx hermes-blind==0.5.2 --help`
    alone does not put `hermes-blind` on PATH.
 2. Find this session's log. Do not use `--latest`: an installed version before
    0.5.0 can write another project's private request to the file, even with
@@ -49,7 +50,7 @@ print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log fo
    `/workspace` in two containers, look the same, and a session forked from
    another project starts with that project's request.
 3. Run this with the path from step 2, the current turn number and the runner
-   from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.5.1 ...`):
+   from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.5.2 ...`):
    ```
    hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out recovery.md
    ```

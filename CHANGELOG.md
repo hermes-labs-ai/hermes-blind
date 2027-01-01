@@ -6,6 +6,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/). The 0.x line remains experimental;
 minor versions may change the public surface before 1.0.
 
+## [0.5.2] — 2027-01-01
+
+### Added
+- `hermes-blind hermes-agent-hook` says on stderr why it adds no anchor: input
+  that is not a JSON object, another event, no conversation history, no user
+  text, or another turn, with both turn numbers. The line never
+  contains session text, paths or IDs. Standard output stays `{}` with exit
+  status 0.
+
+### Fixed
+- The Hermes Agent hook also answers `{}` with exit status 0 if its input is not
+  valid UTF-8. In 0.5.1, strict UTF-8 stdin could produce a traceback, while
+  default stdin could accept invalid bytes inside a JSON string.
+- A content part whose `type` is a list no longer ends in a traceback.
+- A value for `--at-turn` that is not a number is no longer repeated in the
+  error.
+- The bundled skill uses an installed `hermes-blind` only from 0.5.1 on. Before,
+  it took any installed version, also one that can return `/clear` as the
+  request.
+
 ## [0.5.1] — 2027-01-01
 
 ### Fixed
