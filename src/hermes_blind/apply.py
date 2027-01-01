@@ -641,15 +641,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Recovery mode on the newest log with a user turn, which can be "
              "from another session or project. Codex logs are always searched "
              "for all projects. For Claude Code, add --format claude --cwd "
-             "PATH to stay in one project. Check the printed path. Honors "
+             "PATH to use only sessions started in PATH. Honors "
              "CLAUDE_CONFIG_DIR and CODEX_HOME. Mutually exclusive with "
              "--session.",
     )
     p.add_argument(
         "--cwd",
-        help="Project directory whose Claude Code log --latest should look "
-             "for, and no other. Without it, --latest starts with the current "
-             "directory and falls back to all projects.",
+        help="With --latest, use only Claude Code logs whose first recorded "
+             "folder is this one. If none can be confirmed, stop and write "
+             "nothing. Codex logs are not filtered. Without --cwd, --latest "
+             "starts with the current directory's logs, which can include "
+             "another project's, and falls back to all projects.",
     )
     p.add_argument(
         "--turn", type=int, default=9,
@@ -687,6 +689,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.turn < 1:
         p.error("--turn must be at least 1")
 
+    if args.cwd == "":
+        p.error("--cwd must not be empty")
     if args.cwd and not args.latest:
         print("hermes-blind apply: --cwd only applies with --latest", file=sys.stderr)
         return 2

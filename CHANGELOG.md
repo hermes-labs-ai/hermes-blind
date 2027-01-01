@@ -18,6 +18,17 @@ minor versions may change the public surface before 1.0.
   `hermes-blind apply` repeats it on stderr. Output that holds the whole message
   is unchanged. So are the default mode and the exit status.
 
+### Fixed
+- `--latest --cwd PATH` no longer uses another project's Claude Code log. Claude
+  Code keeps the logs of folders such as `blue/api` and `blue-api` in one place,
+  and the newest was used whichever project it came from. A log must now record
+  PATH as the folder its session started in. Symlinks and, where the disk ignores
+  it, letter case do not matter. If no log can be confirmed, the command exits 1,
+  writes nothing and points to `--session`. This can stop a command that worked
+  before, for example after a project folder was renamed. An empty `--cwd` is now
+  an error instead of a search of every project. `--latest` without `--cwd` and
+  the search for Codex logs are unchanged.
+
 ## [0.4.2] — 2026-12-31
 
 ### Fixed
