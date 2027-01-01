@@ -6,6 +6,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/). The 0.x line remains experimental;
 minor versions may change the public surface before 1.0.
 
+## [Unreleased]
+
+### Fixed
+- Recovery no longer takes `/clear`, a `!` shell line or Codex's own goal text
+  for the original request when a typed message follows.
+  - Claude Code: built-in commands that only control the app are passed over,
+    such as `/clear`, `/compact` and `/model`. Anything typed after one, as in
+    `/compact keep the test names` or `/model opus`, is shown next to the
+    first message with its origin. All other commands stay, because they can carry a request:
+    `/review fix the login`, `/init`, `/plan`, `/goal`, skills and your own
+    commands, also if yours has the name of a built-in one.
+  - Codex: goals set or cleared before the first message are shown next to it,
+    in order. If the log leaves out the text of a long goal, the output says so.
+    Codex's own text to continue a goal is passed over, unless it quotes the
+    goal, as versions before 0.169 do. Then it is shown with the note that its
+    origin is unclear, like any other `<codex_internal_context>` or
+    `<hook_prompt>` block that Codex does not label as typed.
+  - Without a typed message, a goal, text typed after a command or such a block
+    takes its place, with the origin named. If the log holds no text of that
+    kind, recovery exits 1 and says why.
+- `--latest` stops with exit 1 and writes nothing if the newest session holds
+  such records but no text to show. It does not move on to another session's log.
+- Typed text that quotes Claude Code's command tags is kept as written.
+- `user turns observed` no longer counts these records, so it can be lower than
+  before for the same log.
+
+### Known limitations
+- An answer to a question from the agent can still be taken for the first
+  request, because Codex records it as the person's own message.
+
 ## [0.5.0] — 2027-01-01
 
 `--latest --format claude --cwd PATH` can now stop where 0.4.2 picked a log, so

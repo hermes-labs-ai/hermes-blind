@@ -45,6 +45,7 @@ from hermes_blind.apply import (
     _iter_user_texts_codex,
     _sniff_format,
     build_anchor,
+    no_request_reason,
 )
 
 ENVELOPE = "hermes.reliability-lab.result/1"
@@ -146,11 +147,12 @@ def _findings_for_stats(stats: ParseStats) -> list[dict[str, Any]]:
             finding(
                 "input.skipped-user-records",
                 "pass",
-                f"{stats.skipped_user_records} user record(s) carried no user-authored text and were skipped.",
+                f"{stats.skipped_user_records} user record(s) held no request from the user and were skipped.",
                 "Tool results, sub-agent (sidechain) records, meta records such as slash-command "
                 "output and skill expansions, compaction summaries, interruption markers, and "
                 "injected context (system reminders, task notifications, Codex environment "
-                "context and AGENTS.md instructions) are not user turns.",
+                "context and AGENTS.md instructions) are not user turns. Nor are shell lines, commands "
+                "that only control Claude Code such as /clear, and blocks that Codex or a hook wrote.",
             )
         )
     if stats.user_turns_before_first_assistant >= 2:
@@ -325,13 +327,14 @@ def envelope_for(
             anchor_mode=anchor_mode,
             session_name=name,
             session_label="session file",
+            notes=stats.notes,
         )
     except ValueError as error:
         findings.append(
             finding(
                 "input.error",
                 "fail",
-                f"{error}",
+                f"{error}{no_request_reason(stats)}",
                 "The product's own error: hermes-blind apply exits 1 with this message. "
                 "There is no first turn to anchor on, so nothing is invented.",
                 f"session:{name}",

@@ -606,21 +606,21 @@ def test_claude_current_format_first_turn_skips_injected_records():
     turns = list(_iter_user_texts(FIXTURES / "claude-current-format.jsonl", stats))
     texts = [t for _, t in turns]
     assert texts[0].startswith("Ship the onboarding flow")
-    # Slash commands are user turns, rendered as typed; the rest is not.
+    # A command that can carry a request is a user turn, rendered as typed.
+    # /status only controls Claude Code, so it is not.
     assert texts == [
         texts[0],
-        "/status",
         "/loop 5m check the installer job",
         "Use the existing fixtures where you can.",
     ]
-    assert stats.user_turns == 4
-    # tool result, caveat, command stdout, skill expansion, task notification,
+    assert stats.user_turns == 3
+    # /status, tool result, caveat, command stdout, skill expansion, task notification,
     # interruption, sidechain turn, compaction summary.
-    assert stats.skipped_user_records == 8
+    assert stats.skipped_user_records == 9
     assert stats.user_turns_before_first_assistant == 1
     md = build_recovery_scaffold(FIXTURES / "claude-current-format.jsonl", turn=9)
     assert 'stated_goal: "Ship the onboarding flow' in md
-    assert "user turns observed: 4" in md
+    assert "user turns observed: 3" in md
     assert "delete the old database" not in md  # the compaction summary's competing goal
     assert "Expanded skill body" not in md
 
