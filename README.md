@@ -117,7 +117,8 @@ needs Python 3:
 python3 -I -c '
 import glob, json, os
 found = []
-for log in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
+home = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")
+for log in glob.glob(glob.escape(home) + "/projects/*/*.jsonl"):
     try:
         records = map(json.loads, open(log, encoding="utf-8"))
         first = next(r for r in records if "cwd" in r or r["type"] == "user")
@@ -140,8 +141,9 @@ pass it with `--session`.
 **What it cannot tell apart.** It compares folder paths only. Projects that used
 the same path, such as `/workspace` in two containers that share one `~/.claude`,
 look the same. A session forked from another project is listed too, and its
-first request comes from that project. If you set `CLAUDE_CONFIG_DIR`, use that
-folder in place of `~/.claude` in the command.
+first request comes from that project. If Claude Code runs with
+`CLAUDE_CONFIG_DIR`, its logs are in that folder. Set the same value in this
+terminal first.
 
 **Do not use `--latest` in 0.4.2 if you have more than one project.** It can
 write another project's request to `recovery.md`, even with `--cwd`. Claude

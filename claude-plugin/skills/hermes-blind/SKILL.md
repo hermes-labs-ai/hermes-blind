@@ -19,14 +19,14 @@ makes no model calls, and sends no network requests
    another project's private request to the file, even with `--cwd`.
    - **Claude Code:** run this in the directory where the session was started.
      It prints only the paths of logs from sessions started in exactly that
-     directory, newest first. If `CLAUDE_CONFIG_DIR` is set, use it in place of
-     `~/.claude`.
+     directory, newest first. It uses `CLAUDE_CONFIG_DIR` if that is set.
 
 ```
 python3 -I -c '
 import glob, json, os
 found = []
-for log in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
+home = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")
+for log in glob.glob(glob.escape(home) + "/projects/*/*.jsonl"):
     try:
         records = map(json.loads, open(log, encoding="utf-8"))
         first = next(r for r in records if "cwd" in r or r["type"] == "user")

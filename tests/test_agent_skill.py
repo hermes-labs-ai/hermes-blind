@@ -171,10 +171,10 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     steps = re.search(r"^python3 -I -c '\n.*?^'$", text, re.M | re.S)
     assert steps, f"{name} does not show how to find a Claude Code log"
 
-    def found(cwd):
+    def found(cwd, **env):
         run = subprocess.run(
             [shell, "-c", f'cd "{cwd}" && {steps.group(0)}'],
-            env={"HOME": str(home), "PATH": os.environ["PATH"]}, capture_output=True, text=True,
+            env={"HOME": str(home), "PATH": os.environ["PATH"], **env}, capture_output=True, text=True,
         )
         assert "request" not in run.stdout + run.stderr
         assert run.returncode == 0, run.stderr
@@ -186,6 +186,14 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     assert log.parent == theirs.parent
     assert found(mine) == found(link) == [str(log)]
     assert found(other) == [str(theirs)]
+
+    # Another configuration folder, with characters a file search would expand.
+    config = tmp_path / "it's [1]"
+    (home / ".claude").rename(config)
+    assert found(mine) == none
+    moved_log = str(config / log.relative_to(home / ".claude"))
+    assert found(mine, CLAUDE_CONFIG_DIR=str(config)) == [moved_log]
+    config.rename(home / ".claude")
 
     # The other project moves away and its old place becomes a link to this one.
     other.rename(tmp_path / "moved")
