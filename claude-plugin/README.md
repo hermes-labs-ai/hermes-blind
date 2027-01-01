@@ -32,11 +32,11 @@ In the interactive Claude Code prompt, the equivalent install command is:
 /plugin install hermes-blind@hermes-blind
 ```
 
-The skill uses the `hermes-blind` CLI. If it is not already available, the
-skill prefers the version-pinned, zero-install runner:
+The skill uses the `hermes-blind` CLI. If 0.5.1 or later is not
+installed, the skill prefers the version-pinned, zero-install runner:
 
 ```bash
-uvx hermes-blind==0.5.1 --help
+uvx hermes-blind==0.5.2 --help
 ```
 
 ## Use

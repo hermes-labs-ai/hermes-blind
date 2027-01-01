@@ -137,6 +137,16 @@ def test_documented_recovery_commands_keep_the_whole_first_message(name):
             assert "--format claude --cwd . " in command, command
 
 
+@pytest.mark.parametrize("name", [n for n in DOCS_WITH_COMMANDS if n.endswith("SKILL.md")])
+def test_skill_uses_an_installed_version_only_if_it_has_what_the_steps_need(name):
+    """Step 4 relies on goals named with their origin, which came with 0.5.1."""
+    text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
+    step = text[text.index("1. Pick a runner"):text.index("2. Find this session's log")]
+    assert "if `hermes-blind --version` prints 0.5.1 or later" in step
+    assert "`hermes-blind --help` works" not in step
+    assert f"`uvx hermes-blind=={__version__}`" in step
+
+
 def _claude_log(home, cwd, name, text, mtime, first=()):
     """A log where Claude Code puts it: blue/api and blue-api share one directory."""
     folder = home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))

@@ -32,7 +32,7 @@ It runs offline after download. No model or personal logs needed.
 uvx hermes-blind demo
 ```
 
-The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.5.1/src/hermes_blind/synthetic-demo.jsonl)
+The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.5.2/src/hermes_blind/synthetic-demo.jsonl)
 ends with “For now, compare the two build logs.” Blind extracts these lines from **turn one**.
 
 > Ship the sample installer and verify it from a clean environment
@@ -120,7 +120,7 @@ directly.
 started the session. It needs [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx hermes-blind==0.5.1 apply --latest --format claude --cwd . --anchor-mode full --turn 9 --out recovery.md
+uvx hermes-blind==0.5.2 apply --latest --format claude --cwd . --anchor-mode full --turn 9 --out recovery.md
 ```
 
 This writes `recovery.md` into your project folder. Do not commit it, or give
@@ -130,7 +130,7 @@ It uses the newest log from a session started in exactly that folder, and prints
 the path of the log it chose. **Keep the version in the command.** Before 0.5.0,
 the same options could write another project's request to `recovery.md`. If you
 installed Blind, `hermes-blind --version` must show 0.5.0 or later before you
-use `hermes-blind` in place of `uvx hermes-blind==0.5.1`.
+use `hermes-blind` in place of `uvx hermes-blind==0.5.2`.
 
 **If it finds none,** it writes nothing. You may have started the session in
 another folder. Go there and run it again. If the folder was moved or renamed
@@ -279,6 +279,14 @@ hooks:
 
 At the selected turn, Blind reads the hook payload from stdin and returns a context block. With `--anchor-mode full` the block holds the first message, up to 4,000 characters. Without it, the agent gets the shorter `goals` version, which can leave out your rules.
 
+To test the setup, run `hermes hooks test pre_llm_call`. It sends a made-up first turn, so a hook that waits for turn 9 answers `{}` and says why on stderr (from 0.5.2):
+
+```text
+hermes-blind hermes-agent-hook: no anchor added: this is turn 1, --at-turn is 9
+```
+
+The other reasons are input that is not a JSON object, another event and no conversation history. The line never contains session text, paths or IDs. The model does not get it. In normal use, Hermes Agent writes it only to its debug log.
+
 The intervention point is chosen by the developer or harness. It is not an automatically detected drift event.
 
 ## Portable plugin / skill installation
@@ -315,7 +323,7 @@ Hermes Blind reads only Claude Code and Codex JSONL, so it cannot recover
 requests from Copilot logs. For your own session, specify the exact file
 and compare the recovered text with the first request before using it.
 
-Try the bundled synthetic session with `uvx hermes-blind==0.5.1 demo`.
+Try the bundled synthetic session with `uvx hermes-blind==0.5.2 demo`.
 The first request includes both a clean install and keeping existing
 configuration files intact. No personal session is needed.
 
@@ -326,10 +334,10 @@ To remove the skill, run
 ### Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.5.1
+gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.5.2
 ```
 
-This install stays at v0.5.1. To move to another release, run
+This install stays at v0.5.2. To move to another release, run
 `gemini extensions uninstall hermes-blind`, then install it again with the new
 version.
 
