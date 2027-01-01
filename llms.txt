@@ -22,14 +22,14 @@ Agent skill (the repository root is one portable Agent Plugin):
     claude plugin install hermes-blind@hermes-blind
     codex plugin marketplace add hermes-labs-ai/hermes-blind
     codex plugin add hermes-blind@hermes-blind
-    gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.4.2
+    gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.5.0
 
 ## Check the recovered goal
 
 Compare the anchor with the first human request. With Codex CLI 0.162.1 logs,
 releases before 0.4.2 can select an injected AGENTS.md heading or an image
 path, or report no user turns when the request begins with markup. Upgrade to
-0.4.2 or later. In sessions that use Codex goals, 0.4.2 can still select a
+0.4.2 or later. In sessions that use Codex goals, Blind can still select a
 generated `<codex_internal_context source="user_goal">` block instead of the
 typed request. If the anchor is wrong, recover the request directly from the
 transcript and keep local paths private. See the
@@ -49,17 +49,24 @@ The command prints a recovery anchor from a bundled synthetic session.
 `--anchor-mode full` keeps the whole first message, up to 4,000 characters,
 and marks a longer one with `…[truncated]`. The default, `goals`, keeps the
 first sentence and sentences with a goal word such as "fix" or "test". It
-leaves out the rest, often including "do not" rules, and 0.4.2 gives no warning.
+leaves out the rest, often including "do not" rules. From 0.5.0 the output says
+when it does not hold the whole message.
 
 `--turn` is metadata, not a detector threshold. Recovery output may contain
 user text and should be reviewed before sharing.
 
 ## Find a supported session log
 
-Blind reads an explicit local JSONL path and currently supports Claude Code
-and Codex session logs:
+For Claude Code, run this in the folder where the session started. It uses only
+logs that record exactly that folder. Versions before 0.5.0 can recover another
+project's request, so keep the version in the command:
 
-    ls -t ~/.claude/projects/*/*.jsonl | head
+    uvx hermes-blind==0.5.0 apply --latest --format claude --cwd . \
+      --anchor-mode full --turn 9 --out recovery.md
+
+Codex logs are not filtered by folder. List them, check the `cwd` in the first
+line and pass one with `--session`:
+
     find ~/.codex/sessions -type f -name 'rollout-*.jsonl' -print 2>/dev/null | sort | tail
 
 Gemini CLI installs expose the package's prompt and skill surfaces; Gemini
