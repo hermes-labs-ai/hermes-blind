@@ -119,20 +119,29 @@ import glob, json, os
 found = []
 for log in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
     try:
-        for record in map(json.loads, open(log, encoding="utf-8")):
-            if "cwd" in record or record["type"] == "user":
-                if os.path.samefile(os.path.join("/", record["cwd"]), "."):
-                    found.append((os.path.getmtime(log), log))
-                break
-    except (KeyError, OSError, TypeError, ValueError):
-        pass  # This log does not show where it started. Leave it out.
+        records = map(json.loads, open(log, encoding="utf-8"))
+        first = next(r for r in records if "cwd" in r or r["type"] == "user")
+        if first["cwd"] == os.getcwd():
+            found.append((os.path.getmtime(log), log))
+    except Exception:
+        pass  # Leave out a log that does not show where it started.
 print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log found for this folder.")
 '
 ```
 
 Pass the right one to the `--session` command above. The first is usually the
-session you are in. If it finds none, you probably started the session in
-another folder. Go there and run it again.
+session you are in.
+
+**If it finds none,** you may have started the session in another folder. Go
+there and run it again. If the folder was moved or renamed since, choose a log
+under `~/.claude/projects/` yourself, open it to check that it is yours, and
+pass it with `--session`.
+
+**What it cannot tell apart.** It compares folder paths only. Projects that used
+the same path, such as `/workspace` in two containers that share one `~/.claude`,
+look the same. A session forked from another project is listed too, and its
+first request comes from that project. If you set `CLAUDE_CONFIG_DIR`, use that
+folder in place of `~/.claude` in the command.
 
 **Do not use `--latest` in 0.4.2 if you have more than one project.** It can
 write another project's request to `recovery.md`, even with `--cwd`. Claude
@@ -151,8 +160,9 @@ done
 
 Pass the one for your project to the `--session` command above.
 
-**Check before you reuse the text.** Read `recovery.md` and make sure the request
-is from the session you want. You may have had several in the same folder.
+**Check before you reuse the text.** The first lines of `recovery.md` show the
+request. Make sure it is from the session you want. You may have had several in
+the same folder.
 
 The anchor can contain sensitive text from the first user turn. Keep it in a
 private directory and review it before sharing or adding it to another agent

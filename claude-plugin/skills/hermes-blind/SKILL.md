@@ -28,13 +28,12 @@ import glob, json, os
 found = []
 for log in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
     try:
-        for record in map(json.loads, open(log, encoding="utf-8")):
-            if "cwd" in record or record["type"] == "user":
-                if os.path.samefile(os.path.join("/", record["cwd"]), "."):
-                    found.append((os.path.getmtime(log), log))
-                break
-    except (KeyError, OSError, TypeError, ValueError):
-        pass  # This log does not show where it started. Leave it out.
+        records = map(json.loads, open(log, encoding="utf-8"))
+        first = next(r for r in records if "cwd" in r or r["type"] == "user")
+        if first["cwd"] == os.getcwd():
+            found.append((os.path.getmtime(log), log))
+    except Exception:
+        pass  # Leave out a log that does not show where it started.
 print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log found for this folder.")
 '
 ```
@@ -42,8 +41,12 @@ print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log fo
    - **Codex:** look under `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`) and
      use only a log whose first line has this project's directory as `cwd`.
 
-   If nothing is found, or you cannot tell which log is this session, ask the
-   user for the path. Do not guess, and do not open logs of other projects.
+   If nothing is found, for example because the directory was moved or renamed,
+   or if you cannot tell which log is this session, ask the user for the path.
+   Do not guess, and do not open logs of other projects.
+   Both lookups compare paths only. Projects that used the same path, such as
+   `/workspace` in two containers, look the same, and a session forked from
+   another project starts with that project's request.
 3. Run this with the path from step 2, the current turn number and the runner
    from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.4.2 ...`):
    ```

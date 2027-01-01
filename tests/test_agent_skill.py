@@ -187,6 +187,12 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     assert found(mine) == found(link) == [str(log)]
     assert found(other) == [str(theirs)]
 
+    # The other project moves away and its old place becomes a link to this one.
+    other.rename(tmp_path / "moved")
+    other.symlink_to(mine, target_is_directory=True)
+    assert found(mine) == found(other) == [str(log)]
+    assert found(tmp_path / "moved") == none, "a moved folder is not guessed"
+
     for index, line in enumerate(('{"type":"us', '{"type":"user","message":{"content":"x"}}', "[1]", "null", '{"cwd":"."}', '{"cwd":0}')):
         unclear = _claude_log(home, mine, f"unclear-{index}.jsonl", "Unclear request.", 20_000)
         unclear.write_text(line + "\n" + unclear.read_text(encoding="utf-8"), encoding="utf-8")
