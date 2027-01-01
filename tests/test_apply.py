@@ -237,6 +237,95 @@ def test_full_mode_embeds_whole_turn(tmp_path):
     assert "weather was nice" in md
 
 
+# Ten common ways to state a rule. The goal-word list matches only the last two.
+RULES_WITHOUT_A_GOAL_WORD = [
+    "Do not change the CSV column order.",
+    "Don't touch the payments module.",
+    "Never delete customer records.",
+    "You must not push to main.",
+    "Leave the public API unchanged.",
+    "Only edit files under src/export.",
+    "The old endpoint has to keep working until March.",
+    "No new dependencies.",
+]
+RULES_WITH_A_GOAL_WORD = [
+    "Ask me before you run a migration.",
+    "Make sure the tests pass.",
+]
+
+
+@pytest.mark.parametrize("last", ["", " Then run the export once."])
+@pytest.mark.parametrize("rule", RULES_WITHOUT_A_GOAL_WORD + RULES_WITH_A_GOAL_WORD)
+def test_a_rule_is_kept_or_reported_as_left_out(tmp_path, capsys, rule, last):
+    session = _write_session(tmp_path, ["Migrate the billing export to the new API. " + rule + last])
+    total = 3 if last else 2
+
+    assert main(["--session", str(session)]) == 0
+    out, err = capsys.readouterr()
+    if rule in RULES_WITH_A_GOAL_WORD:
+        assert rule in out
+        assert "left out" not in out + err
+    else:
+        assert rule not in out
+        assert f"- left out: 1 of {total} sentences of the first message" in out
+        assert f"left out 1 of {total} sentences" in err
+        assert "--anchor-mode full" in out and "--anchor-mode full" in err
+
+    assert main(["--session", str(session), "--anchor-mode", "full"]) == 0
+    out, err = capsys.readouterr()
+    assert rule in out
+    assert "left out" not in out + err
+
+
+def test_notice_reaches_stderr_when_the_anchor_goes_to_a_file(tmp_path, capsys):
+    session = _write_session(tmp_path, ["Fix the parser. Never delete customer records."])
+    out = tmp_path / "recovery.md"
+    assert main(["--session", str(session), "--out", str(out)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "left out 1 of 2 sentences" in captured.err
+    assert "- left out: 1 of 2 sentences" in out.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("text, left_out", [
+    # Past the 12-sentence cap (the opening uses one of the 12 places).
+    ("Fix it. " + " ".join(f"Test case {i}." for i in range(1, 15)), "3 of 15 sentences"),
+    # A listed sentence cut at 220 characters.
+    ("Fix it. Test " + "a" * 230 + " but keep the columns.", "1 of 2 sentences"),
+    # An opening cut at 240 characters.
+    ("Fix " + "a" * 250 + " but keep the columns.", "1 of 1 sentence "),
+    # Dropped as a near-duplicate of the opening, although it adds a rule.
+    ("Fix the parser. Fix the parser without new dependencies.", "1 of 2 sentences"),
+])
+def test_goals_mode_counts_sentences_it_cuts_or_drops(tmp_path, text, left_out):
+    md = build_recovery_scaffold(_write_session(tmp_path, [text]), turn=9)
+    assert f"- left out: {left_out}" in md
+
+
+@pytest.mark.parametrize("text", [
+    "fix the login bug",
+    "Fix the parser. Then test it.",
+    "Fix the parser! Test it. Fix the parser!",
+    "Fix the parser.\n\nTest it on\nthree files.",
+])
+def test_no_notice_when_the_whole_message_is_shown(tmp_path, text):
+    assert "left out" not in build_recovery_scaffold(_write_session(tmp_path, [text]), turn=9)
+
+
+def test_first_sentence_mode_reports_what_it_leaves_out(tmp_path):
+    session = _write_session(tmp_path, ["Fix the parser. Test it. No new dependencies."])
+    md = build_recovery_scaffold(session, turn=9, anchor_mode="first-sentence")
+    assert "- left out: 2 of 3 sentences" in md
+
+
+@pytest.mark.parametrize("length, notice", [(4000, None), (4001, "the last 1 of 4,001 characters"), (5234, "the last 1,234 of 5,234 characters")])
+def test_full_mode_reports_characters_past_the_limit(tmp_path, length, notice):
+    text = ("Fix it. " + "a" * 6000)[:length]
+    md = build_recovery_scaffold(_write_session(tmp_path, [text]), turn=9, anchor_mode="full")
+    assert ("…[truncated]" in md) is (notice is not None)
+    assert f"- left out: {notice}" in md if notice else "left out" not in md
+
+
 def test_single_goal_seed_emits_no_goal_set(tmp_path):
     session = _write_session(tmp_path, ["fix the login bug"])
     md = build_recovery_scaffold(session, turn=9)

@@ -8,6 +8,15 @@ minor versions may change the public surface before 1.0.
 
 ## [Unreleased]
 
+### Changed
+- Recovery output says when it does not hold the whole first message, and how
+  much it left out. The default `goals` mode and `first-sentence` used to drop
+  text silently, including rules such as "Do not change the CSV column order."
+  `full` now gives the number of characters past its 4,000 limit. The notice is
+  a `- left out:` line in the anchor, and `hermes-blind apply` repeats it on
+  stderr. Output that holds the whole message is unchanged. So are the
+  default mode and the exit status.
+
 ## [0.4.2] — 2026-12-31
 
 ### Fixed

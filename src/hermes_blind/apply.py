@@ -13,14 +13,15 @@ Two modes:
 
 2. Build a recovery scaffold for a Claude Code or Codex session JSONL:
 
-       hermes-blind apply --latest --turn 9 --out recovered.md
+       hermes-blind apply --latest --anchor-mode full --turn 9 --out recovered.md
        hermes-blind apply --session ~/.claude/projects/<id>.jsonl \\
-                          --turn 9 --out recovered.md
+                          --anchor-mode full --turn 9 --out recovered.md
 
-   Reads the session JSONL, extracts goal-carrying sentences from the first
-   user turn, and emits a markdown recovery block. Deterministic — no model
-   or network call. The output can contain user text; inspect it before
-   sharing.
+   Reads the session JSONL and emits a markdown recovery block from the first
+   user turn: the whole text with ``--anchor-mode full``, or only its
+   goal-carrying sentences by default. A block that leaves text out says how
+   much. Deterministic — no model or network call. The output can contain
+   user text; inspect it before sharing.
 
    ``--latest`` finds this session's log instead of being handed one; see
    hermes_blind.discover. ``--session`` stays explicit and is unchanged.
@@ -364,6 +365,26 @@ def unmatched_sentences(text: str) -> list[str]:
     return [s for s in _split_sentences(text) if not _GOAL_VERB_RE.search(s)]
 
 
+def _sentences_left_out(text: str, opening: str, goals: list[str]) -> int:
+    """How many sentences of turn-1 text the anchor does not show in full.
+
+    ``opening`` is the prefix of ``text`` shown as stated_goal and ``goals`` are
+    the sentences listed after it. A sentence that either one cuts short counts
+    as left out. A later exact repeat of a shown sentence does not.
+    """
+    def key(sentence: str) -> str:
+        return sentence.rstrip(".!?").casefold()
+
+    sentences = _split_sentences(text)
+    shown = {key(goal) for goal in goals}
+    shown.update(
+        key(sentence)
+        for sentence, start in zip(sentences, _split_sentences(opening), strict=False)
+        if key(sentence) == key(start)
+    )
+    return sum(key(sentence) not in shown for sentence in sentences)
+
+
 def build_recovery_scaffold(
     jsonl_path: Path,
     turn: int,
@@ -386,9 +407,25 @@ def build_recovery_scaffold(
     JSONL), "codex" (Codex rollout JSONL), or "auto" (sniff first line).
     ``session_name`` overrides the filename displayed for a bundled resource.
 
+    A scaffold that does not show all of turn 1 says how much it left out.
+
     Emits a scaffold compatible with the v1 anchor-template — the next turn
     can prepend this block to re-anchor on the original intent.
     """
+    return _anchor_from_session(
+        jsonl_path, turn, anchor_mode=anchor_mode, fmt=fmt, session_name=session_name
+    ).markdown
+
+
+def _anchor_from_session(
+    jsonl_path: Path,
+    turn: int,
+    *,
+    anchor_mode: str,
+    fmt: str,
+    session_name: str | None = None,
+) -> AnchorResult:
+    """Read one session log and build its anchor."""
     if jsonl_path.is_dir():
         raise ValueError(f"session path is a directory: {jsonl_path.name}")
     if not jsonl_path.is_file():
@@ -400,7 +437,7 @@ def build_recovery_scaffold(
     user_turns = list(iterator(jsonl_path))
     if not user_turns:
         raise ValueError(f"no user turns found in {jsonl_path.name}")
-    return build_recovery_scaffold_from_user_texts(
+    return build_anchor(
         [text for _, text in user_turns],
         turn,
         anchor_mode=anchor_mode,
@@ -430,6 +467,7 @@ class AnchorResult:
     turn: int
     session_name: str
     markdown: str
+    left_out: str = ""
 
 
 def build_recovery_scaffold_from_user_texts(
@@ -503,7 +541,8 @@ def build_anchor(
             anchor_lines.extend(
                 f"  {i}. {g}" for i, g in enumerate(additional, 1)
             )
-    elif anchor_mode == "full":
+    left_out = ""
+    if anchor_mode == "full":
         full = first[:_MAX_FULL_CHARS]
         full_truncated = len(first) > _MAX_FULL_CHARS
         suffix = " …[truncated]" if full_truncated else ""
@@ -517,6 +556,23 @@ def build_anchor(
         anchor_lines.append(fence)
         anchor_lines.append(full + suffix)
         anchor_lines.append(fence)
+        if full_truncated:
+            left_out = (
+                f"the last {len(first) - _MAX_FULL_CHARS:,} of {len(first):,} characters "
+                f"of the first message (limit {_MAX_FULL_CHARS:,}). "
+                "Read the rest in the original message."
+            )
+    else:
+        count = _sentences_left_out(first, first[:end], additional)
+        if count:
+            sentences = len(_split_sentences(first))
+            left_out = (
+                f"{count} of {sentences} sentence{'s' if sentences != 1 else ''} "
+                "of the first message, missing or cut short. "
+                f"Use --anchor-mode full to keep up to {_MAX_FULL_CHARS:,} characters."
+            )
+    if left_out:
+        anchor_lines.append(f"- left out: {left_out}")
 
     lines = [
         f"# Recovery scaffold (anchor-extracted from turn 1, applied at turn {turn})",
@@ -549,6 +605,7 @@ def build_anchor(
         turn=turn,
         session_name=session_name,
         markdown="\n".join(lines) + "\n",
+        left_out=left_out,
     )
 
 
@@ -621,10 +678,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--anchor-mode", default="goals",
         choices=("first-sentence", "goals", "full"),
-        help="Anchor extraction mode (mode 2). 'goals' (default) keeps every "
-             "goal-carrying sentence of turn 1 so dictated multi-goal "
-             "missions are not truncated; 'first-sentence' is the legacy "
-             "240-char behavior; 'full' embeds the whole turn-1 text.",
+        help="Anchor extraction mode (mode 2). 'full' keeps the whole first "
+             "message, up to 4,000 characters. 'goals' (default) keeps the "
+             "opening and up to 12 sentences with a goal word such as 'fix' "
+             "or 'test', and can leave out rules such as 'do not ...'. "
+             "'first-sentence' keeps up to 240 characters. The output says "
+             "how much was left out.",
     )
     p.add_argument(
         "--format", default="auto", dest="fmt",
@@ -660,7 +719,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if session is not None:
         try:
-            md = build_recovery_scaffold(
+            anchor = _anchor_from_session(
                 session, args.turn, anchor_mode=args.anchor_mode, fmt=fmt,
             )
         except (FileNotFoundError, ValueError) as e:
@@ -683,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"hermes-blind apply: use a regular output file: {out_path.name}", file=sys.stderr)
                 return 2
             try:
-                _write_recovery(out_path, md, replace=args.force)
+                _write_recovery(out_path, anchor.markdown, replace=args.force)
             except FileExistsError:
                 print(
                     "hermes-blind apply: output already exists; pass --force "
@@ -696,7 +755,9 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print(f"wrote {args.out}", file=sys.stderr)
         else:
-            sys.stdout.write(md)
+            sys.stdout.write(anchor.markdown)
+        if anchor.left_out:
+            print(f"hermes-blind apply: left out {anchor.left_out}", file=sys.stderr)
         return 0
 
     prompt = args.prompt if args.prompt is not None else sys.stdin.read()
