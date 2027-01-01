@@ -251,11 +251,54 @@ Generated recovery files can contain user-authored session text. Inspect them be
 
 ## Use it from an agent
 
+First check the [installed skill](#portable-plugin--skill-installation).
+Ask your agent to confirm its installed `SKILL.md` calls the bundled
+`scripts/session.py` and that the file exists. Older skills can list recent
+logs even when the CLI says 0.5.0. Use an explicit file until you verify the
+helper is present. See [refresh an existing install](#refresh-an-existing-install).
+
+From the directory where the conversation started, try this.
+
+> Recover my original request in this session with Hermes Blind. Keep the
+> result in a private directory outside this project. Tell me where to
+> review it and wait for me before reading it back.
+
+The skill checks the host's conversation ID and starting folder. A newer log
+in the same folder can belong to a different task. If the ID is unavailable,
+the history is ambiguous or the helper is missing from an older installation,
+use the explicit file workflow below. Check for inherited messages in forks.
+The helper ships with the skill, separately from the Python CLI.
+
 After installation, choose a private output directory and a turn label.
 
 > Run `hermes-blind apply --session '/path/to/session.jsonl' --format auto --anchor-mode full --turn 9 --out /path/to/private/recovery.md`. Let me review the file locally before you use it. Check my later instructions for changes.
 
 Replace the log path with one you [found and checked](#recover-a-long-agent-session). An agent can send text to its provider. Only share lines you approve.
+
+### Refresh an existing install
+
+These commands apply only to `hermes-blind@hermes-blind` from this repository.
+For a different marketplace, check its pinned revision before relying on
+session lookup.
+
+**Claude Code** can keep the old skill when the version stays at 0.5.0.
+For a user-scope install, refresh the marketplace first. If that succeeds,
+reinstall the plugin with its persistent data preserved.
+
+```bash
+claude plugin marketplace update hermes-blind &&
+  claude plugin uninstall hermes-blind@hermes-blind --keep-data &&
+  claude plugin install hermes-blind@hermes-blind
+```
+
+**Codex CLI** can refresh just this marketplace.
+
+```bash
+codex plugin marketplace upgrade hermes-blind
+```
+
+Restart the host and repeat the installed-file check above. If the helper
+is missing, use an explicit session file.
 
 ## Hermes Agent hook
 

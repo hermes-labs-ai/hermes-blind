@@ -143,7 +143,7 @@ def _claude_log(home, cwd, name, text, mtime, first=()):
     folder.mkdir(parents=True, exist_ok=True)
     records = [
         *first,
-        {"type": "user", "cwd": str(cwd), "message": {"role": "user", "content": text}},
+        {"type": "user", "sessionId": Path(name).stem, "cwd": str(cwd), "message": {"role": "user", "content": text}},
         {"type": "user", "cwd": f"{cwd}/src", "message": {"role": "user", "content": "Later."}},
     ]
     path = folder / name
@@ -168,53 +168,55 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     link.symlink_to(mine, target_is_directory=True)
     # Neither text nor a nested field that names this folder may count.
     quoted = {"type": "queue-operation", "content": f'"cwd":"{mine}"', "nested": {"cwd": str(mine)}}
-    theirs = _claude_log(home, other, "b.jsonl", "Private request.", 9_000, first=[quoted])
-
-    text = (ROOT / name).read_text(encoding="utf-8")
-    steps = re.search(r"^python3 -I -c '\n.*?^'$", text, re.M | re.S)
-    assert steps, f"{name} does not show how to find a Claude Code log"
+    session = "01234567-89ab-4cde-8000-000000000001"
+    theirs = _claude_log(home, other, session + ".jsonl", "Private request.", 9_000, first=[quoted])
+    skill = ROOT / name
+    text = skill.read_text(encoding="utf-8")
+    command = next(line for line in text.splitlines() if 'session.py" claude' in line)
+    command = command.replace("<skill-dir>", str(skill.parent)).replace("${CLAUDE_SESSION_ID}", session)
 
     def found(cwd, **env):
         run = subprocess.run(
-            [shell, "-c", f'cd "{cwd}" && {steps.group(0)}'],
+            [shell, "-c", command], cwd=cwd,
             env={"HOME": str(home), "PATH": os.environ["PATH"], **env}, capture_output=True, text=True,
         )
         assert "request" not in run.stdout + run.stderr
-        assert run.returncode == 0, run.stderr
+        if run.returncode:
+            assert not run.stdout and "Cannot confirm" in run.stderr
+            return []
         return run.stdout.splitlines()
 
-    none = ["No log found for this folder."]
-    assert found(mine) == none, "only the other project has a log"
-    log = _claude_log(home, mine, "a.jsonl", "My request.", 1_000)
+    assert not found(mine)
+    assert found(other) == [str(theirs)]
+    theirs.unlink()
+    log = _claude_log(home, mine, session + ".jsonl", "My request.", 1_000)
     assert log.parent == theirs.parent
     assert found(mine) == found(link) == [str(log)]
-    assert found(other) == [str(theirs)]
+    assert not found(other)
 
-    # Another configuration folder, with characters a file search would expand.
     config = tmp_path / "it's [1]"
     (home / ".claude").rename(config)
-    assert found(mine) == none
+    assert not found(mine)
     moved_log = str(config / log.relative_to(home / ".claude"))
     assert found(mine, CLAUDE_CONFIG_DIR=str(config)) == [moved_log]
     config.rename(home / ".claude")
 
-    # The other project moves away and its old place becomes a link to this one.
     other.rename(tmp_path / "moved")
     other.symlink_to(mine, target_is_directory=True)
     assert found(mine) == found(other) == [str(log)]
-    assert found(tmp_path / "moved") == none, "a moved folder is not guessed"
-
-    for index, line in enumerate(('{"type":"us', '{"type":"user","message":{"content":"x"}}', "[1]", "null", '{"cwd":"."}', '{"cwd":0}')):
-        unclear = _claude_log(home, mine, f"unclear-{index}.jsonl", "Unclear request.", 20_000)
-        unclear.write_text(line + "\n" + unclear.read_text(encoding="utf-8"), encoding="utf-8")
-    (log.parent / "gone.jsonl").symlink_to(tmp_path / "missing.jsonl")
-    assert found(mine) == [str(log)], "a log with an unclear start is left out"
-    newer = _claude_log(home, mine, "0.jsonl", "My newer request.", 5_000)
-    assert found(mine) == [str(newer), str(log)], "newest first"
+    assert not found(tmp_path / "moved")
+    original = log.read_text()
+    for line in ('{"type":"us', '{"type":"user","message":{"content":"x"}}', "[1]", "null",
+                 '{"cwd":"."}', '{"cwd":0}', '{"sessionId":"wrong"}', '{"isSidechain":true}'):
+        log.write_text(line + "\n" + original)
+        assert not found(mine)
+    log.write_text(original)
+    _claude_log(home, mine, "01234567-89ab-4cde-8000-000000000002.jsonl", "Private request.", 5_000)
+    assert found(mine) == [str(log)], "a newer session in the same folder is unrelated"
 
     line = next(ln.strip() for ln in text.splitlines() if ln.strip().startswith("hermes-blind apply --session"))
     out = tmp_path / "recovery.md"
-    values = {"/path/to/session.jsonl": str(log), "<path>": str(log), "<N>": "9", "recovery.md": str(out)}
+    values = {"/path/to/session.jsonl": str(log), "<path>": str(log), "<N>": "9", "<private-dir>/recovery.md": str(out)}
     assert main([values.get(arg, arg) for arg in shlex.split(line)[2:]]) == 0
     recovered = out.read_text(encoding="utf-8") + "".join(capsys.readouterr())
     assert "My request." in recovered and "Private request" not in recovered

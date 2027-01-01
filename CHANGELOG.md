@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/). The 0.x line remains experimental;
 minor versions may change the public surface before 1.0.
 
+## [Unreleased]
+
+- The installed skill checks the current Claude Code or Codex conversation
+  ID and starting folder before selecting a transcript. Older installations
+  may need a [refresh](https://github.com/hermes-labs-ai/hermes-blind#refresh-an-existing-install).
+  The CLI and its discovery options are unchanged.
+
 ## [0.5.0] — 2027-01-01
 
 `--latest --format claude --cwd PATH` can now stop where 0.4.2 picked a log, so

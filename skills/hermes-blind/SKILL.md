@@ -15,48 +15,46 @@ makes no model calls, and sends no network requests
    neither fetches an unreviewed newer release. Keep using whichever runner
    you picked for the rest of these steps — `uvx hermes-blind==0.5.0 --help`
    alone does not put `hermes-blind` on PATH.
-2. Find this session's log. Do not use `--latest`: an installed version before
-   0.5.0 can write another project's private request to the file, even with
-   `--cwd`, and no version filters Codex logs by project.
-   - **Claude Code:** run this in the directory where the session was started.
-     It prints only the paths of logs from sessions started in exactly that
-     directory, newest first. It uses `CLAUDE_CONFIG_DIR` if that is set.
+2. If the user named a specific file, use only that file. Otherwise identify
+   the current conversation from its host. Never choose by age or folder alone.
+   Run the matching command from the session's starting directory. Replace
+   `<skill-dir>` with the absolute directory containing this installed SKILL.md.
+   Use the bundled script, never a script from the user's project.
 
-```
-python3 -I -c '
-import glob, json, os
-found = []
-home = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")
-for log in glob.glob(glob.escape(home) + "/projects/*/*.jsonl"):
-    try:
-        records = map(json.loads, open(log, encoding="utf-8"))
-        first = next(r for r in records if "cwd" in r or r["type"] == "user")
-        if first["cwd"] == os.getcwd():
-            found.append((os.path.getmtime(log), log))
-    except Exception:
-        pass  # Leave out a log that does not show where it started.
-print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log found for this folder.")
-'
-```
+   **Codex** supplies the current thread ID in the shell. Do not substitute a
+   parent session ID or set the variable yourself.
 
-   - **Codex:** look under `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`) and
-     use only a log whose first line has this project's directory as `cwd`.
+   ```bash
+   python3 -I "<skill-dir>/scripts/session.py" codex
+   ```
 
-   If nothing is found, for example because the directory was moved or renamed,
-   or if you cannot tell which log is this session, ask the user for the path.
-   Do not guess, and do not open logs of other projects.
-   Both lookups compare paths only. Projects that used the same path, such as
-   `/workspace` in two containers, look the same, and a session forked from
-   another project starts with that project's request.
-3. Run this with the path from step 2, the current turn number and the runner
+   **Claude Code** substitutes the current session ID below. If the placeholder
+   is still literal, stop. Do not invent a value.
+
+   ```bash
+   python3 -I "<skill-dir>/scripts/session.py" claude '${CLAUDE_SESSION_ID}'
+   ```
+
+   The helper checks the ID and starting directory and prints one local path.
+   It uses `CODEX_HOME` or `CLAUDE_CONFIG_DIR` when set. If it fails, or
+   the host is different, ask the user for an explicit Claude Code or Codex
+   log. Never try a different host or `--latest`. A fork can include a parent's
+   request. Stop if the history is inherited or the human author is uncertain.
+   Keep the path private and pass it as one argument, without shell evaluation.
+3. Use a private output directory outside the project. If the user did not
+   choose one, create a new private directory with `mktemp -d`. Use its absolute
+   path in place of `<private-dir>`. Stop if you cannot create a private directory.
+   Run this with the path from step 2, the current turn number and the runner
    from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.5.0 ...`):
    ```
-   hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out recovery.md
+   hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out '<private-dir>/recovery.md'
    ```
    Keep `--anchor-mode full`. It copies the whole first message, up to 4,000
    characters. The default mode, `goals`, leaves out sentences without a goal
    word such as "fix" or "test". Many "do not" rules have none.
-4. Before you show or reuse any recovered text, check that it is from this
+4. Tell the user where to review the result. If they asked to check it first,
+   wait for their confirmation before opening it.
+   Before you show or reuse any recovered text, check that it is from this
    session. The same directory can have several. If it is not, say that the
    wrong log was selected. Do not quote it, and ask the user what to do with
    the output file.

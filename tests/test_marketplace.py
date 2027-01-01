@@ -159,6 +159,9 @@ def test_marketplace_install_caches_a_self_contained_skill(tmp_path):
         tree = "cache root missing"
     assert cached_skill.exists(), f"expected cached skill at {cached_skill}; cache tree: {tree}"
     assert cached_skill.read_bytes() == PLUGIN_SKILL.read_bytes()
+    assert (cached_skill.parent / "scripts/session.py").read_bytes() == (
+        PLUGIN_SKILL.parent / "scripts/session.py"
+    ).read_bytes()
     assert (cached_root / ".claude-plugin" / "plugin.json").exists()
 
 
@@ -338,6 +341,9 @@ def test_cross_repo_subdir_install_delivers_the_skill(tmp_path):
     tree = sorted(str(p.relative_to(cached)) for p in cached.rglob("*")) if cached.exists() else "cache root missing"
     assert cached_skill.is_file(), f"expected cached skill at {cached_skill}; cache tree: {tree}"
     assert cached_skill.read_bytes() == PLUGIN_SKILL.read_bytes()
+    assert (cached_skill.parent / "scripts/session.py").read_bytes() == (
+        PLUGIN_SKILL.parent / "scripts/session.py"
+    ).read_bytes()
     assert (cached / ".claude-plugin" / "plugin.json").is_file(), f"cache tree: {tree}"
 
 
