@@ -9,11 +9,11 @@ makes no model calls, and sends no network requests
 (https://github.com/hermes-labs-ai/hermes-blind).
 
 1. Pick a runner: if `hermes-blind --help` works, use the bare `hermes-blind`
-   command below. Otherwise prefer `uvx hermes-blind==0.5.0` (zero-install,
-   no PATH changes) over `pipx install hermes-blind==0.5.0` unless the user
+   command below. Otherwise prefer `uvx hermes-blind==0.5.1` (zero-install,
+   no PATH changes) over `pipx install hermes-blind==0.5.1` unless the user
    wants it installed persistently. Keep the exact version pin on either so
    neither fetches an unreviewed newer release. Keep using whichever runner
-   you picked for the rest of these steps — `uvx hermes-blind==0.5.0 --help`
+   you picked for the rest of these steps — `uvx hermes-blind==0.5.1 --help`
    alone does not put `hermes-blind` on PATH.
 2. Find this session's log. Do not use `--latest`: an installed version before
    0.5.0 can write another project's private request to the file, even with
@@ -49,7 +49,7 @@ print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log fo
    `/workspace` in two containers, look the same, and a session forked from
    another project starts with that project's request.
 3. Run this with the path from step 2, the current turn number and the runner
-   from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.5.0 ...`):
+   from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.5.1 ...`):
    ```
    hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out recovery.md
    ```
@@ -64,10 +64,12 @@ print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log fo
    If the text ends with `…[truncated]`, the message was longer than 4,000
    characters. Read the rest in the log before you restate the request.
    In Codex sessions, releases before 0.4.2 can select an injected
-   `# AGENTS.md instructions` heading. In sessions that use Codex goals,
-   Hermes Blind can still select a generated
-   `<codex_internal_context source="user_goal">` block. If the anchor holds
-   workspace context or that block, discard that suggestion.
+   `# AGENTS.md instructions` heading. If the anchor holds
+   workspace context, discard that suggestion.
+   A goal that Codex labels as one is named as a goal. Show it to the user as
+   their goal, next to the first message if there is one. Text marked with an
+   unclear origin can hold a goal that an older Codex version quotes. Show it
+   and ask the user whether it is theirs.
    Show the user the verified goal and every rule in the message, and restate
    them before continuing.
    Leave out attachment paths and workspace rules.
