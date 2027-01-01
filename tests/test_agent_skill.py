@@ -9,7 +9,9 @@ first-turn fixture) and an adversarial one (a malformed session file).
 """
 from __future__ import annotations
 
+import json
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -124,3 +126,36 @@ def test_documented_recovery_commands_keep_the_whole_first_message(name):
     assert commands, f"{name} documents no recovery command"
     for command in commands:
         assert "--anchor-mode full" in command, f"{name}: {command.strip()}"
+        if "--latest" in command:
+            assert '--latest --format claude --cwd "$PWD"' in command, f"{name}: {command.strip()}"
+
+
+def test_documented_latest_command_never_writes_another_projects_request(tmp_path, monkeypatch, capsys):
+    """With no log for this folder, the copied command stops and writes nothing."""
+    home, project = tmp_path / "home", tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+    monkeypatch.chdir(project)
+    other = home / ".claude" / "projects" / "-another-project" / "s.jsonl"
+    codex = home / ".codex" / "sessions" / "2027" / "01" / "01" / "rollout-x.jsonl"
+    for path, record in (
+        (other, {"type": "user", "message": {"role": "user", "content": "Private request."}}),
+        (codex, {"type": "event_msg", "payload": {"type": "user_message", "message": "Private request."}}),
+    ):
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+
+    text = SKILL_PATH.read_text(encoding="utf-8")
+    line = next(ln.strip() for ln in text.splitlines() if ln.strip().startswith("hermes-blind apply --latest"))
+    args = [
+        {"$PWD": str(project), "<N>": "9"}.get(arg, arg)
+        for arg in shlex.split(line)[2:]
+    ]
+    assert main(args) == 1
+    assert not (project / "recovery.md").exists()
+    assert "Private request" not in "".join(capsys.readouterr())
+
+    unsafe = [a for a in args if a not in ("--cwd", str(project))]
+    assert main(unsafe) == 0, "without --cwd the search widens, which is why the docs pass it"

@@ -3,7 +3,7 @@ name: hermes-blind
 description: Recover the original goal of a long Claude Code or Codex session using the hermes-blind CLI. Trigger when the user asks what the original goal or ask was, wants the session re-anchored, or a long session seems to have drifted from its first turn.
 ---
 
-Hermes Blind reads the first user turn from this session's local JSONL log
+Hermes Blind reads the first user turn from a local session log (JSONL)
 and writes a compact, inspectable recovery anchor. It is deterministic,
 makes no model calls, and sends no network requests
 (https://github.com/hermes-labs-ai/hermes-blind).
@@ -15,34 +15,45 @@ makes no model calls, and sends no network requests
    neither fetches an unreviewed newer release. Keep using whichever runner
    you picked for the rest of these steps — `uvx hermes-blind==0.4.2 --help`
    alone does not put `hermes-blind` on PATH.
-2. Run from the session's working directory, substituting the current turn
+2. For a Codex session, go to step 3. For a Claude Code session, run this from
+   the directory where the session was started, substituting the current turn
    number and the runner from step 1 (`hermes-blind ...` or
    `uvx hermes-blind==0.4.2 ...`):
    ```
-   hermes-blind apply --latest --format auto --anchor-mode full --turn <N> --out recovery.md
+   hermes-blind apply --latest --format claude --cwd "$PWD" --anchor-mode full --turn <N> --out recovery.md
    ```
+   Keep `--format claude --cwd "$PWD"`. Without them, Blind can choose another
+   project's log and write that private request to the file. With them, it
+   stops when this directory has no log.
    Keep `--anchor-mode full`. It copies the whole first message, up to 4,000
    characters. The default mode, `goals`, leaves out sentences without a goal
    word such as "fix" or "test". Many "do not" rules have none, and 0.4.2
    gives no warning.
-   `--latest` finds this session's log itself — the newest log under
-   `~/.claude/projects/<this directory>` or `~/.codex/sessions/` that has a
-   user turn — and prints the file it chose to stderr. It respects
-   `CLAUDE_CONFIG_DIR` and `CODEX_HOME`.
-3. If the `--latest` run fails for any reason, fall back to naming the log
-   yourself. Three cases, all handled the same way:
+   `--latest` chooses the newest log with a user turn for this directory. That
+   can be another session, so treat it as a candidate until step 4. Blind
+   prints the path to stderr. It respects `CLAUDE_CONFIG_DIR`.
+3. For a Codex session, or if the `--latest` run fails for any reason, name
+   the log yourself. Do not retry `--latest` without `--format claude --cwd`.
+   Failures look like this, and all are handled the same way:
    - it exits 1 — nothing found, or two logs it cannot tell apart;
    - it exits 2 with `unrecognized arguments: --latest` — the runner you
      picked in step 1 is pinned to a release older than 0.3.0, which is when
      `--latest` was added. Do not bump the pin to chase it; use `--session`.
    - anything else non-zero.
 
-   Find the log by hand — Claude Code: under `~/.claude/projects/`; Codex:
-   under `~/.codex/sessions/` — and pass it instead of `--latest`:
+   Find the log by hand. For Claude Code, look under `~/.claude/projects/` in
+   the directory named after this project. For Codex, look under
+   `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`) and use only a log whose
+   first line has this project's directory as `cwd`. If you cannot tell which
+   log is right, ask the user. Then pass it instead of `--latest`:
    ```
    hermes-blind apply --session <path> --format auto --anchor-mode full --turn <N> --out recovery.md
    ```
-4. Check the anchor against the first human request in the selected log.
+4. Before you show or reuse any recovered text, check that the log path
+   belongs to this project and this session. If it does not, say that the
+   wrong log was selected. Do not quote it, and ask the user what to do with
+   the output file.
+   Then check the anchor against the first human request in the selected log.
    If the text ends with `…[truncated]`, the message was longer than 4,000
    characters. Read the rest in the log before you restate the request.
    In Codex sessions, releases before 0.4.2 can select an injected
