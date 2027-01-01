@@ -348,7 +348,7 @@ its location. Check it against the first request before reuse. Gemini can
 label generated content as user text. The file can contain private information.
 
 This supports plain opening text up to 4,000 characters in the default
-local JSONL store. It stops on uncertain identity, rewinds, history edits,
+local JSONL store. It stops on uncertain identity, rewinds, user message edits,
 unrecognized records or unsupported opening content. No background hook
 runs. The helper processes the recording locally.
 

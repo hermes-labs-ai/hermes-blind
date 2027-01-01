@@ -133,3 +133,52 @@ def test_no_candidate_on_uncertain_input(store, case):
     assert result.returncode != 0 and not result.stdout
     assert "Cannot verify" in result.stderr and REQUEST not in result.stderr
     assert not list((home / ".gemini").glob("blind-*"))
+
+
+def recorded_sequence(rows):
+    """Minimized Gemini 0.73.0 CLI recording from a loopback model and synthetic request."""
+    seed = "<session_context>\nThis is the Gemini CLI. We are setting up the context for our chat.\nWorkspace\n</session_context>"
+    update = rows[2]
+    model = rows[3]
+    return [
+        rows[0], dict(rows[1], id="seed", content=[{"text": seed}]), update,
+        rows[1], update, model, update,
+        dict(model, toolCalls=[{"name": "activate_skill", "status": "executing"}]),
+        dict(model, toolCalls=[{"name": "activate_skill", "status": "success"}]),
+        dict(rows[1], id="tool", content=[{"functionResponse": {"name": "activate_skill"}}]),
+        update, {"$set": {"sessionId": IDENTITY}},
+        {"$patch": {"updates": [{"id": "2", "content": "Updated model response"}]}},
+        update, rows[4], update,
+    ]
+
+
+def test_seed_tool_updates_and_resume_preserve_first_request(store):
+    project, home, path, rows = store
+    save(path, recorded_sequence(rows))
+    result = invoke(project, home)
+    assert result.returncode == 0, result.stderr
+    review, = (home / ".gemini").glob("blind-*/review.txt")
+    output = review.read_text()
+    assert REQUEST in output and "session_context" not in output and "Later" not in output
+
+
+@pytest.mark.parametrize("bad", [
+    {"$set": {"sessionId": "different"}},
+    {"$patch": {"updates": [{"id": "1", "content": "Edited user request"}]}},
+    {"$patch": {"updates": [{"id": "2", "content": "Edited"}], "removeIds": ["1"]}},
+    {"$patch": {"updates": [{"id": "2", "type": "user"}]}},
+    {"id": "2", "type": "user", "content": "Role changed"},
+])
+def test_resume_never_replaces_identity_or_request(store, bad):
+    project, home, path, rows = store
+    save(path, [*recorded_sequence(rows), bad])
+    assert invoke(project, home).returncode != 0
+    assert not list((home / ".gemini").glob("blind-*"))
+
+
+def test_do_not_skip_user_markup(store):
+    project, home, path, rows = store
+    sequence = recorded_sequence(rows)
+    sequence[1]["content"] = "<session_context>My original request</session_context>"
+    save(path, sequence)
+    assert invoke(project, home).returncode != 0

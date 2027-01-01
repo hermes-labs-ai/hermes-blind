@@ -70,13 +70,33 @@ def plain_text(parts) -> str:
     return "".join(text)
 
 
+def model_update(patch, seen):
+    """A resume can update model content. Do not replay edits to user history."""
+    if not isinstance(patch, dict) or set(patch) != {"updates"}:
+        return False
+    updates = patch["updates"]
+    return isinstance(updates, list) and bool(updates) and all(
+        isinstance(item, dict) and set(item) == {"id", "content"}
+        and seen.get(item["id"]) == "gemini" for item in updates
+    )
+
+
+def seeded_context(row):
+    parts = row.get("content")
+    if not (isinstance(parts, list) and len(parts) == 1 and "displayContent" not in row):
+        return False
+    text = plain_text(parts)
+    return (text.startswith("<session_context>\nThis is the Gemini CLI. We are setting up the context for our chat.\n")
+            and text.endswith("</session_context>") and text.count("</session_context>") == 1)
+
+
 def first_candidate(lines, project: str, identity: str) -> str:
     header = record(next(lines))
     if (header.get("sessionId") != identity or header.get("kind") != "main"
             or header.get("projectHash") != hashlib.sha256(project.encode()).hexdigest()
             or "messages" in header):
         raise ValueError
-    seen = set()
+    seen = {}
     candidate = None
     # Read to EOF. A later mutation can retract or replace the opening turn.
     for line in lines:
@@ -87,13 +107,22 @@ def first_candidate(lines, project: str, identity: str) -> str:
             "lastUpdated", "summary", "directories", "memoryScratchpad",
         }:
             continue
+        if row == {"$set": {"sessionId": identity}}:
+            continue
+        if set(row) == {"$patch"} and model_update(row["$patch"], seen):
+            continue
         if any(k.startswith("$") for k in row):
             raise ValueError
         key = row["id"]
-        if not isinstance(key, str) or not key or key in seen:
-            raise ValueError
-        seen.add(key)
         kind = row["type"]
+        if not isinstance(key, str) or not key:
+            raise ValueError
+        # Tool progress records reuse the model message ID in 0.73.0.
+        if key in seen and not (seen[key] == kind == "gemini"):
+            raise ValueError
+        seen[key] = kind
+        if len(seen) == 1 and kind == "user" and seeded_context(row):
+            continue
         if kind not in {"user", "gemini", "error", "info", "warning"}:
             raise ValueError
         if candidate is not None or kind in {"info", "warning", "error"}:
