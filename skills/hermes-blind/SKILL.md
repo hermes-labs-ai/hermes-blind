@@ -21,11 +21,24 @@ makes no model calls, and sends no network requests
      It prints only the paths of logs from sessions started in exactly that
      directory, newest first. If `CLAUDE_CONFIG_DIR` is set, use it in place of
      `~/.claude`.
-   ```
-   ls -t ~/.claude/projects/*/*.jsonl | head -200 | while read -r log; do
-     grep -om1 '"cwd":"[^"]*"' "$log" | head -n 1 | grep -qxF "\"cwd\":\"$(pwd -P)\"" && echo "$log"
-   done | head -3
-   ```
+
+```
+python3 -I -c '
+import glob, json, os
+found = []
+for log in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")), key=os.path.getmtime, reverse=True):
+    try:
+        for record in map(json.loads, open(log, encoding="utf-8")):
+            if "cwd" in record or record["type"] == "user":
+                if os.path.samefile(record["cwd"], "."):
+                    found.append(log)
+                break
+    except (KeyError, OSError, TypeError, ValueError):
+        pass  # This log does not show where it started. Leave it out.
+print("\n".join(found[:3]) or "No log found for this folder.")
+'
+```
+
    - **Codex:** look under `~/.codex/sessions/` (or `$CODEX_HOME/sessions/`) and
      use only a log whose first line has this project's directory as `cwd`.
 

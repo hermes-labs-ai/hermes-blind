@@ -163,11 +163,12 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     other.mkdir()
     link = tmp_path / "link"
     link.symlink_to(mine, target_is_directory=True)
-    quoted = {"type": "queue-operation", "content": f'"cwd":"{mine}"'}
+    # Neither text nor a nested field that names this folder may count.
+    quoted = {"type": "queue-operation", "content": f'"cwd":"{mine}"', "nested": {"cwd": str(mine)}}
     theirs = _claude_log(home, other, "b.jsonl", "Private request.", 9_000, first=[quoted])
 
     text = (ROOT / name).read_text(encoding="utf-8")
-    steps = re.search(r"^ *ls -t ~/\.claude/.*?\| head -3$", text, re.M | re.S)
+    steps = re.search(r"^python3 -I -c '\n.*?^'$", text, re.M | re.S)
     assert steps, f"{name} does not show how to find a Claude Code log"
 
     def found(cwd):
@@ -176,13 +177,20 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
             env={"HOME": str(home), "PATH": os.environ["PATH"]}, capture_output=True, text=True,
         )
         assert "request" not in run.stdout + run.stderr
-        return run.stdout.split("\n")[:-1]
+        assert run.returncode == 0, run.stderr
+        return run.stdout.splitlines()
 
-    assert found(mine) == [], "only the other project has a log"
+    none = ["No log found for this folder."]
+    assert found(mine) == none, "only the other project has a log"
     log = _claude_log(home, mine, "a.jsonl", "My request.", 1_000)
     assert log.parent == theirs.parent
     assert found(mine) == found(link) == [str(log)]
     assert found(other) == [str(theirs)]
+
+    for index, line in enumerate(('{"type":"us', '{"type":"user","message":{"content":"x"}}', "[1]", "null")):
+        unclear = _claude_log(home, mine, f"unclear-{index}.jsonl", "Unclear request.", 20_000)
+        unclear.write_text(line + "\n" + unclear.read_text(encoding="utf-8"), encoding="utf-8")
+    assert found(mine) == [str(log)], "a log with an unclear start is left out"
 
     line = next(ln.strip() for ln in text.splitlines() if ln.strip().startswith("hermes-blind apply --session"))
     out = tmp_path / "recovery.md"

@@ -110,25 +110,37 @@ and check the transcript directly.
 
 **Claude Code: find the log first.** Run this in the folder where you started
 the session. It prints the paths of up to three logs from sessions started in
-exactly that folder, newest first. It does not print any of their text:
+exactly that folder, newest first. It does not print any of their text. It
+needs Python 3:
 
 ```bash
-ls -t ~/.claude/projects/*/*.jsonl | head -200 | while read -r log; do
-  grep -om1 '"cwd":"[^"]*"' "$log" | head -n 1 | grep -qxF "\"cwd\":\"$(pwd -P)\"" && echo "$log"
-done | head -3
+python3 -I -c '
+import glob, json, os
+found = []
+for log in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")), key=os.path.getmtime, reverse=True):
+    try:
+        for record in map(json.loads, open(log, encoding="utf-8")):
+            if "cwd" in record or record["type"] == "user":
+                if os.path.samefile(record["cwd"], "."):
+                    found.append(log)
+                break
+    except (KeyError, OSError, TypeError, ValueError):
+        pass  # This log does not show where it started. Leave it out.
+print("\n".join(found[:3]) or "No log found for this folder.")
+'
 ```
 
 Pass the right one to the `--session` command above. The first is usually the
-session you are in. If nothing is printed, you probably started the session in
-another folder. Go there and run it again. It looks at your 200 newest logs.
+session you are in. If it finds none, you probably started the session in
+another folder. Go there and run it again.
 
 **Do not use `--latest` in 0.4.2 if you have more than one project.** It can
 write another project's request to `recovery.md`, even with `--cwd`. Claude
 Code keeps the logs of folders such as `blue/api` and `blue-api` in one place,
 and 0.4.2 takes the newest without checking which folder it came from.
 
-**Codex: find the log first.** Its logs are not sorted by project. This lists the three newest ones and the folder
-each session started in:
+**Codex: find the log first.** Its logs are not sorted by project. This lists
+the three newest ones and the folder each session started in:
 
 ```bash
 ls -t ~/.codex/sessions/*/*/*/rollout-*.jsonl | head -3 | while read -r log; do
