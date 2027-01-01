@@ -43,7 +43,7 @@ With Hermes Blind 0.4.0 or later, try recovery without local session history or 
 
 The command prints a recovery anchor from a bundled synthetic session.
 
-    hermes-blind apply --session rollout.jsonl --format auto \
+    hermes-blind apply --session 'rollout.jsonl' --format auto \
       --anchor-mode full --turn 9 --out recovery.md
 
 `--anchor-mode full` keeps the whole first message, up to 4,000 characters,

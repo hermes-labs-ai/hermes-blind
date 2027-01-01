@@ -79,7 +79,7 @@ Run this in a private directory. The Markdown file can contain sensitive
 text from the first user turn.
 
 ```bash
-hermes-blind apply --session /path/to/session.jsonl --format auto --anchor-mode full --turn 9 --out recovery.md
+hermes-blind apply --session '/path/to/session.jsonl' --format auto --anchor-mode full --turn 9 --out recovery.md
 ```
 
 Replace `9` with the turn you want to label in the anchor. Compare the
@@ -258,7 +258,7 @@ Generated recovery files can contain user-authored session text. Inspect them be
 
 After installation, choose a private output directory and a turn label.
 
-> Run `hermes-blind apply --session /path/to/session.jsonl --format auto --anchor-mode full --turn 9 --out /path/to/private/recovery.md`. Let me review the file locally before you use it. Check my later instructions for changes.
+> Run `hermes-blind apply --session '/path/to/session.jsonl' --format auto --anchor-mode full --turn 9 --out /path/to/private/recovery.md`. Let me review the file locally before you use it. Check my later instructions for changes.
 
 Replace the log path with one you [found and checked](#recover-a-long-agent-session). An agent can send text to its provider. Only share lines you approve.
 
@@ -349,7 +349,7 @@ The wrapper formats text and makes no model call.
 The same recovery extraction can be emitted in a machine-readable Hermes Reliability Lab result envelope:
 
 ```bash
-python -m hermes_blind.evidence --session /path/to/session.jsonl --format auto --anchor-mode full
+python -m hermes_blind.evidence --session '/path/to/session.jsonl' --format auto --anchor-mode full
 ```
 
 The envelope adds observability around the same extraction: tool version, input hash, parsing findings, exit status, and other run metadata.

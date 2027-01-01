@@ -50,7 +50,7 @@ print("\n".join(log for _, log in sorted(found, reverse=True)[:3]) or "No log fo
 3. Run this with the path from step 2, the current turn number and the runner
    from step 1 (`hermes-blind ...` or `uvx hermes-blind==0.4.2 ...`):
    ```
-   hermes-blind apply --session <path> --format auto --anchor-mode full --turn <N> --out recovery.md
+   hermes-blind apply --session '<path>' --format auto --anchor-mode full --turn <N> --out recovery.md
    ```
    Keep `--anchor-mode full`. It copies the whole first message, up to 4,000
    characters. The default mode, `goals`, leaves out sentences without a goal
