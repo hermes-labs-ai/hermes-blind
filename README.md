@@ -105,13 +105,16 @@ with `hermes-blind --version`.
 
 Blind uses Codex’s per-part labels when available. In older logs without
 labels, a pasted copy of a complete workspace instruction block can look
-identical to injected context. From 0.5.1, a Codex goal that comes before your
-first message is shown next to it, or alone if you typed nothing, and is named
-as a goal. Other blocks that Codex does not label as typed are shown with the
-note that their origin is unclear. Codex can leave the text of a long goal out of the log. Blind then
-says that it is missing. Your answer to a question from the agent can still be
-taken for the first request. If the anchor is wrong, keep it private and check
-the transcript directly.
+identical to injected context. From 0.5.1, a goal that comes before your first
+message is shown next to it, or alone if you typed nothing. It is named as a
+goal if Codex labels it as one. Other `<codex_internal_context>` and
+`<hook_prompt>` blocks that Codex does not label as typed are shown with the
+note that their origin is unclear. Only Codex's text to continue a goal is
+passed over, unless it quotes the goal, as versions before 0.169 do. Codex can
+leave the text of a long goal out of the log. Blind then says that it is
+missing. Your answer to a question from the agent can still be taken for the
+first request. If the anchor is wrong, keep it private and check the transcript
+directly.
 
 **Claude Code: let Blind find the log.** Run this in the folder where you
 started the session. It needs [uv](https://docs.astral.sh/uv/):
@@ -230,7 +233,7 @@ Blind skips records that are not the user's actual conversational turn, includin
 - compaction summaries;
 - system reminders and task notifications;
 - Codex environment context and injected `AGENTS.md` material;
-- text that Codex writes to continue a goal (from 0.5.1).
+- text that Codex writes to continue a goal, unless it quotes the goal, as versions before 0.169 do (from 0.5.1).
 
 The `--turn` value is a label for the recovery artifact. Blind does not automatically detect the correct intervention turn.
 

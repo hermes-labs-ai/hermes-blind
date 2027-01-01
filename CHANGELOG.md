@@ -13,15 +13,16 @@ minor versions may change the public surface before 1.0.
   for the original request when a typed message follows.
   - Claude Code: built-in commands that only control the app are passed over,
     such as `/clear`, `/compact` and `/model`. Anything typed after one, as in
-    `/compact keep the test names` or `/model opus`, is shown next to the first message with
-    their origin. All other commands stay, because they can carry a request:
+    `/compact keep the test names` or `/model opus`, is shown next to the
+    first message with its origin. All other commands stay, because they can carry a request:
     `/review fix the login`, `/init`, `/plan`, `/goal`, skills and your own
     commands, also if yours has the name of a built-in one.
   - Codex: goals set or cleared before the first message are shown next to it,
     in order. If the log leaves out the text of a long goal, the output says so.
-    Codex's own text to continue a goal is passed over. Any other block that
-    Codex does not label as typed, such as hook text, is shown with the note
-    that its origin is unclear.
+    Codex's own text to continue a goal is passed over, unless it quotes the
+    goal, as versions before 0.169 do. Then it is shown with the note that its
+    origin is unclear, like any other `<codex_internal_context>` or
+    `<hook_prompt>` block that Codex does not label as typed.
   - Without a typed message, a goal, text typed after a command or such a block
     takes its place, with the origin named. If the log holds no text of that
     kind, recovery exits 1 and says why.
