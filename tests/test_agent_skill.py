@@ -187,7 +187,7 @@ def test_documented_steps_never_recover_another_projects_request(tmp_path, capsy
     assert found(mine) == found(link) == [str(log)]
     assert found(other) == [str(theirs)]
 
-    for index, line in enumerate(('{"type":"us', '{"type":"user","message":{"content":"x"}}', "[1]", "null")):
+    for index, line in enumerate(('{"type":"us', '{"type":"user","message":{"content":"x"}}', "[1]", "null", '{"cwd":"."}', '{"cwd":0}')):
         unclear = _claude_log(home, mine, f"unclear-{index}.jsonl", "Unclear request.", 20_000)
         unclear.write_text(line + "\n" + unclear.read_text(encoding="utf-8"), encoding="utf-8")
     (log.parent / "gone.jsonl").symlink_to(tmp_path / "missing.jsonl")

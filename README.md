@@ -121,7 +121,7 @@ for log in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
     try:
         for record in map(json.loads, open(log, encoding="utf-8")):
             if "cwd" in record or record["type"] == "user":
-                if os.path.samefile(record["cwd"], "."):
+                if os.path.samefile(os.path.join("/", record["cwd"]), "."):
                     found.append((os.path.getmtime(log), log))
                 break
     except (KeyError, OSError, TypeError, ValueError):
