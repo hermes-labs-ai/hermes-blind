@@ -24,6 +24,14 @@ Agent skill (the repository root is one portable Agent Plugin):
     codex plugin add hermes-blind@hermes-blind
     gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.5.0
 
+GitHub Copilot CLI hosts the skill through the Hermes Labs marketplace.
+Recovery accepts Claude Code and Codex JSONL only. Copilot logs are unsupported.
+
+    copilot plugin marketplace add hermes-labs-ai/plugins
+    copilot plugin install hermes-blind@hermes-labs-copilot
+    copilot skill list
+    uvx hermes-blind==0.5.0 demo
+
 ## Check the recovered goal
 
 Compare the anchor with the first human request. With Codex CLI 0.162.1 logs,
