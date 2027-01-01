@@ -129,7 +129,7 @@ This writes `recovery.md` into your project folder. Do not commit it, or give
 It uses the newest log from a session started in exactly that folder, and prints
 the path of the log it chose. **Keep the version in the command.** Before 0.5.0,
 the same options could write another project's request to `recovery.md`. If you
-installed Blind, `hermes-blind --version` must show 0.5.0 or later before you
+installed Blind, `hermes-blind --version` must show 0.5.1 or later before you
 use `hermes-blind` in place of `uvx hermes-blind==0.5.2`.
 
 **If it finds none,** it writes nothing. You may have started the session in
@@ -285,7 +285,7 @@ To test the setup, run `hermes hooks test pre_llm_call`. It sends a made-up firs
 hermes-blind hermes-agent-hook: no anchor added: this is turn 1, --at-turn is 9
 ```
 
-The other reasons are input that is not a JSON object, another event and no conversation history. The line never contains session text, paths or IDs. The model does not get it. In normal use, Hermes Agent writes it only to its debug log.
+The other reasons are input that is not a JSON object, another event, no conversation history and no user text. The line never contains session text, paths or IDs. The model does not get it. In normal use, Hermes Agent writes it only to its debug log.
 
 The intervention point is chosen by the developer or harness. It is not an automatically detected drift event.
 

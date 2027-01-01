@@ -24,7 +24,7 @@ def _content_text(content: Any) -> str:
         for part in content
         if isinstance(part, dict)
         and isinstance(part.get("text"), str)
-        and part.get("type") in {"text", "input_text"}
+        and part.get("type") in ("text", "input_text")
     )
 
 
@@ -67,7 +67,7 @@ def _context_or_reason(payload: Any, at_turn: int, anchor_mode: str) -> tuple[st
             user_texts.append(current)
 
     if not user_texts:
-        return None, "there is no conversation history"
+        return None, "the conversation holds no user text"
     if len(user_texts) != at_turn:
         return None, f"this is turn {len(user_texts)}, --at-turn is {at_turn}"
     try:
@@ -86,9 +86,16 @@ def main(argv: list[str] | None = None) -> int:
         prog="hermes-blind hermes-agent-hook",
         description="Inject a Blind recovery anchor through Hermes Agent's pre_llm_call hook.",
     )
+
+    def parse_turn(value):  # Unlike type=int, this does not repeat the value.
+        try:
+            return int(value)
+        except ValueError:
+            parser.exit(2, "hermes-blind hermes-agent-hook: --at-turn must be an integer\n")
+
     parser.add_argument(
         "--at-turn",
-        type=int,
+        type=parse_turn,
         required=True,
         help="User-chosen turn at which to inject once; this is not an automatic drift threshold.",
     )
@@ -102,8 +109,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--at-turn must be at least 1")
 
     try:
-        payload = json.load(sys.stdin)
-    except (ValueError, OSError):  # Not JSON, or not text at all.
+        # Read bytes: the default stdin can let invalid UTF-8 through.
+        payload = json.loads(
+            sys.stdin.buffer.read().decode("utf-8") if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+        )
+    except (ValueError, OSError):  # Not JSON, or not UTF-8.
         payload = None
     context, reason = _context_or_reason(payload, args.at_turn, args.anchor_mode)
     json.dump({"context": context} if context else {}, sys.stdout, ensure_ascii=False)

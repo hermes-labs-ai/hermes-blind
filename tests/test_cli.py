@@ -114,7 +114,12 @@ def _private(**changes):
     (b'{"session_id": "x"}', "the event is not pre_llm_call"),
     (_private(extra=None), "there is no conversation history"),
     (_private(extra={"user_message": _PRIVATE}), "there is no conversation history"),
-    (_private(extra={"conversation_history": []}), "there is no conversation history"),
+    (_private(extra={"conversation_history": []}), "the conversation holds no user text"),
+    (_private(extra={"conversation_history": [{"role": "assistant", "content": _PRIVATE}]}),
+     "the conversation holds no user text"),
+    (_private(extra={"conversation_history": [
+        {"role": "user", "content": [{"type": [_PRIVATE], "text": _PRIVATE}]}]}),
+     "the conversation holds no user text"),
     (_private(), "this is turn 2, --at-turn is 9"),
 ])
 def test_hermes_agent_hook_says_on_stderr_why_it_adds_nothing(stdin, reason):
@@ -124,6 +129,26 @@ def test_hermes_agent_hook_says_on_stderr_why_it_adds_nothing(stdin, reason):
     )
     assert (run.returncode, run.stdout) == (0, b"{}\n")
     assert run.stderr.decode() == f"hermes-blind hermes-agent-hook: no anchor added: {reason}\n"
+
+
+def test_hermes_agent_hook_never_accepts_invalid_utf8_at_the_selected_turn():
+    """Python's default stdin can let bad bytes inside a JSON string through."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONIOENCODING"}
+    run = subprocess.run(
+        [sys.executable, "-m", "hermes_blind", "hermes-agent-hook", "--at-turn", "2"],
+        input=_private().replace(b'"session_id": "', b'"session_id": "\xff'),
+        capture_output=True, env={**env, "PYTHONUTF8": "1"},
+    )
+    assert (run.returncode, run.stdout) == (0, b"{}\n")
+    assert run.stderr.endswith(b"no anchor added: the input is not a JSON object\n")
+
+
+def test_hermes_agent_hook_does_not_repeat_a_wrong_turn_value(capsys):
+    with pytest.raises(SystemExit) as stop:
+        main(["hermes-agent-hook", "--at-turn", f"/{_PRIVATE}"])
+    out, err = capsys.readouterr()
+    assert (stop.value.code, out) == (2, "")
+    assert err == "hermes-blind hermes-agent-hook: --at-turn must be an integer\n"
 
 
 def test_hermes_agent_hook_says_nothing_on_stderr_when_it_adds_the_anchor(monkeypatch, capsys):
