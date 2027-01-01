@@ -45,6 +45,9 @@ Ask Claude Code to re-anchor a drifting or long-running session. When the
 skill applies, it writes `recovery.md` only after an explicit request and will
 not overwrite an existing file unless `--force` is explicitly requested.
 
+The skill uses `--anchor-mode full`, which copies your first message up to
+4,000 characters and marks a longer one with `…[truncated]`.
+
 For the command-line package, evidence notes, and full project documentation,
 see the [repository README](https://github.com/hermes-labs-ai/hermes-blind).
 
