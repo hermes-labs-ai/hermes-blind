@@ -406,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--cwd",
         help="With --latest, use only Claude Code logs whose first recorded folder "
-             "is this one, as `apply --cwd` does. Codex logs are not filtered.",
+             "is exactly this path, as `apply --cwd` does. Codex logs are not filtered.",
     )
     parser.add_argument("--format", default="auto", dest="fmt", choices=("auto", "claude", "codex"))
     parser.add_argument(

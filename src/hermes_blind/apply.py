@@ -648,8 +648,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--cwd",
         help="With --latest, use only Claude Code logs whose first recorded "
-             "folder is this one. If none can be confirmed, stop and write "
-             "nothing. Codex logs are not filtered. Without --cwd, --latest "
+             "folder is exactly this path, with symlinks in it resolved. If "
+             "none is, stop and write nothing. Projects that used the same "
+             "path, and sessions forked from another project, cannot be told "
+             "apart, so check the first lines of the output before you reuse "
+             "it. Codex logs are not filtered. Without --cwd, --latest "
              "starts with the current directory's logs, which can include "
              "another project's, and falls back to all projects.",
     )

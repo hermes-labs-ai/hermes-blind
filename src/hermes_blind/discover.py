@@ -18,7 +18,9 @@ only when ``--latest`` is passed; ``--session`` remains explicit.
 
 The encoding is not unique: ``blue/api`` and ``blue-api`` share one directory.
 So when a project directory is named with ``--cwd``, a Claude Code log is only
-used if the folder recorded inside it is that directory.
+used if the folder recorded inside it is that directory. The two paths are
+compared as text, never by what is at the recorded path today: a project can
+move away and leave a link to another project in its place.
 
 Nothing is guessed: when no candidate is found, or when the two newest
 candidates are indistinguishable, discovery refuses and says what to pass
@@ -173,23 +175,12 @@ def _start_folder(path: Path) -> str | None:
     return None
 
 
-def _same_folder(recorded: str, wanted: Path) -> bool:
-    """Whether two paths name one folder, through symlinks and letter case.
-
-    A folder that no longer exists is compared by its written path.
-    """
-    try:
-        return os.path.samefile(recorded, wanted)
-    except (OSError, ValueError):
-        return os.path.abspath(recorded) == os.path.abspath(wanted)
-
-
-def _folder_reason(path: Path, wanted: Path) -> str | None:
+def _folder_reason(path: Path, wanted: str) -> str | None:
     """Why ``path`` is not confirmed as a session started in ``wanted``."""
     recorded = _start_folder(path)
     if recorded is None:
         return "does not show which folder it started in"
-    if not _same_folder(recorded, wanted):
+    if recorded != wanted:
         return "started in another folder"
     return None
 
@@ -258,8 +249,8 @@ def discover_latest(
     project directory — when it is omitted the current working directory is
     used, and a search that finds nothing for it widens to every project
     directory. An explicit ``cwd`` never widens, and a Claude Code log must
-    record that folder as the one its session started in. Codex rollouts are
-    not per-project and are always searched whole.
+    record exactly that path as the folder its session started in. Codex
+    rollouts are not per-project and are always searched whole.
 
     Raises :class:`DiscoveryError` when nothing is found, when no candidate
     carries a user turn and passes the folder check, or when the two newest candidates share a
@@ -293,7 +284,8 @@ def discover_latest(
     # ambiguity check below sees the same pair on every run.
     entries.sort(key=lambda entry: (-entry[0], str(entry[1])))
 
-    wanted = Path(cwd).expanduser() if cwd is not None else None
+    # Claude Code records the real path, without symlinks, of the folder it runs in.
+    wanted = os.path.realpath(Path(cwd).expanduser()) if cwd is not None else None
     unconfirmed = False
     skipped = 0
     skipped_logs: list[SkippedLog] = []

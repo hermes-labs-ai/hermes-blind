@@ -27,7 +27,7 @@ from hermes_blind.discover import (  # noqa: E402
 )
 from hermes_blind.evidence import main as evidence_main  # noqa: E402
 
-PROJECT = Path("/home/dev/app")
+PROJECT = Path("/nowhere/dev/app")
 
 
 def _write(path: Path, records: list[dict], mtime: float) -> Path:
@@ -93,7 +93,7 @@ def _project_dir(home: Path, project: Path = PROJECT) -> Path:
 
 
 def test_project_directory_name_is_the_path_with_separators_as_dashes():
-    assert encoded_project_names(Path("/home/dev/app"))[0] == "-home-dev-app"
+    assert encoded_project_names(Path("/nowhere/dev/app"))[0] == "-nowhere-dev-app"
 
 
 def test_a_punctuated_path_also_offers_a_folded_candidate():
@@ -227,7 +227,7 @@ def test_nothing_found_names_every_location_it_looked_in(home):
         discover_latest(cwd=PROJECT)
     message = str(error.value)
     assert "no session log found" in message
-    assert ".claude/projects/-home-dev-app" in message
+    assert ".claude/projects/-nowhere-dev-app" in message
     assert ".codex/sessions" in message
     assert "--session" in message
 
@@ -313,25 +313,19 @@ def test_evidence_requires_a_session_or_latest(capsys):
     assert exit_info.value.code == 2
 
 
-def test_a_symlinked_project_directory_is_found_under_its_literal_path(home, tmp_path):
-    """Claude Code encodes the cwd it was launched with, not its real path.
-
-    A project reached through a symlink (and, on macOS, any path under
-    /tmp or /home) logs under the literal encoding. Discovery must look
-    there, not only under the resolved one.
-    """
+def test_a_symlinked_project_directory_is_found_by_its_real_path(home, tmp_path):
+    """Claude Code 2.1.358 records the real path when it is started through a link."""
     real = tmp_path / "real" / "app"
     real.mkdir(parents=True)
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
-    assert link.resolve() != link
 
-    chosen = _write(_project_dir(home, link) / "s.jsonl", _claude_session(cwd=link), 1_000)
+    chosen = _write(_project_dir(home, real) / "s.jsonl", _claude_session(cwd=real), 1_000)
+    assert discover_latest(cwd=link).path == chosen
 
-    found = discover_latest(cwd=link)
-
-    assert found.path == chosen
-    assert found.fmt == "claude"
+    _write(chosen, _claude_session(cwd=link), 1_000)
+    with pytest.raises(DiscoveryError, match="could not confirm"):
+        discover_latest(cwd=link)
 
 
 # ---------------------------------------------------------------------------
@@ -583,16 +577,32 @@ def test_cwd_accepts_other_spellings_of_the_same_folder(twins, tmp_path, monkeyp
         assert discover_latest(fmt="claude", cwd=Path(spelling)).path == wanted, spelling
 
 
-def test_letter_case_matters_only_where_the_disk_says_so(twins):
+def test_another_letter_case_is_not_guessed(twins):
     mine, _, logs = twins
-    wanted = _write(logs / "s.jsonl", _claude_session("Mine.", mine), 1_000)
-    shouted = mine.with_name("API")
+    _write(logs / "s.jsonl", _claude_session("Mine.", mine), 1_000)
 
-    if shouted.exists():  # the usual macOS disk
-        assert discover_latest(fmt="claude", cwd=shouted).path.samefile(wanted)
-    else:
-        with pytest.raises(DiscoveryError):
-            discover_latest(fmt="claude", cwd=shouted)
+    with pytest.raises(DiscoveryError, match="--session"):
+        discover_latest(fmt="claude", cwd=mine.with_name("API"))
+
+
+def test_a_link_left_where_another_project_was_does_not_count(twins, tmp_path):
+    mine, other, logs = twins
+    wanted = _write(logs / "mine.jsonl", _claude_session("Mine.", mine), 1_000)
+    _write(logs / "other.jsonl", _claude_session("Private request.", other), 9_000)
+    other.rename(tmp_path / "moved")
+    other.symlink_to(mine, target_is_directory=True)
+
+    assert discover_latest(fmt="claude", cwd=mine).path == wanted
+    assert discover_latest(fmt="claude", cwd=other).path == wanted
+
+
+def test_a_renamed_folder_stops_and_points_to_session(twins, tmp_path):
+    mine, _, logs = twins
+    _write(logs / "s.jsonl", _claude_session("Mine.", mine), 1_000)
+    renamed = mine.rename(tmp_path / "blue" / "renamed")
+
+    with pytest.raises(DiscoveryError, match="--session"):
+        discover_latest(fmt="claude", cwd=renamed)
 
 
 @pytest.mark.parametrize("command", [apply_main, evidence_main])
