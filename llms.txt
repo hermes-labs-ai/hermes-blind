@@ -14,7 +14,7 @@ The package is deterministic. It makes no model calls and no network requests.
 
 ## Install
 
-    pip install hermes-blind
+    pip install --upgrade hermes-blind
 
 Agent skill (the repository root is one portable Agent Plugin):
 

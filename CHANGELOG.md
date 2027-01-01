@@ -8,8 +8,8 @@ minor versions may change the public surface before 1.0.
 
 ## [0.5.0] — 2027-01-01
 
-`--latest --cwd` can now stop where 0.4.2 picked a log, so this is a minor
-version rather than a patch.
+`--latest --format claude --cwd PATH` can now stop where 0.4.2 picked a log, so
+this is a minor version rather than a patch.
 
 ### Changed
 - The README shows `--latest` again for Claude Code, pinned to this release and
@@ -25,7 +25,7 @@ version rather than a patch.
   is unchanged. So are the default mode and the exit status.
 
 ### Fixed
-- `--latest --cwd PATH` no longer uses a Claude Code log from a session that
+- `--latest --format claude --cwd PATH` no longer uses a log from a session that
   started in a different folder. Claude Code keeps the logs of folders such as
   `blue/api` and `blue-api` in one place, and the newest was used whichever
   folder it came from. The folder recorded in the log must now be exactly PATH,
@@ -34,13 +34,15 @@ version rather than a patch.
   worked before, for example after a project folder was renamed, or if PATH has
   different letter case. An empty `--cwd` is now an error instead of a search of
   every project.
+  Without `--format claude`, `--latest --cwd PATH` can still use a Codex log from
+  another project.
   Projects that used the same path, such as `/workspace` in two containers, cannot
   be told apart. Nor can a session that was forked from another project.
   `--latest` without `--cwd` and the search for Codex logs are unchanged.
 
 ### Known limitations
-- On macOS, `--latest --cwd` can find no log if an accented folder name is stored
-  as a letter plus a separate accent mark. Use `--session`.
+- On macOS, `--latest --format claude --cwd PATH` can find no log if an accented
+  folder name is stored as a letter plus a separate accent mark. Use `--session`.
 - In sessions that use Codex goals, recovery can still select a generated
   `<codex_internal_context source="user_goal">` block instead of the typed
   request.

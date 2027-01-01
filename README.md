@@ -61,9 +61,10 @@ pipx install hermes-blind
 Or:
 
 ```bash
-python -m pip install hermes-blind
+python -m pip install --upgrade hermes-blind
 ```
 
+If you already installed it with pipx, run `pipx upgrade hermes-blind`.
 Confirm the installed release with `hermes-blind --version`.
 
 After installation, run the demo offline with Hermes Blind 0.4.0 or later.
@@ -115,6 +116,9 @@ started the session. It needs [uv](https://docs.astral.sh/uv/):
 ```bash
 uvx hermes-blind==0.5.0 apply --latest --format claude --cwd . --anchor-mode full --turn 9 --out recovery.md
 ```
+
+This writes `recovery.md` into your project folder. Do not commit it, or give
+`--out` a path outside the project.
 
 It uses the newest log from a session started in exactly that folder, and prints
 the path of the log it chose. **Keep the version in the command.** Before 0.5.0,
@@ -231,7 +235,7 @@ The `--turn` value is a label for the recovery artifact. Blind does not automati
 
 - Codex logs are searched for every project, with or without `--cwd`.
 - Without `--cwd`, the Claude Code search falls back to every project if it finds nothing for the current folder.
-- With `--cwd`, it uses only Claude Code logs that record exactly that folder as their start, and stops if there is none. Before 0.5.0 it could take a log from `blue-api` when you asked for `blue/api`.
+- With `--latest --format claude --cwd .`, it uses only Claude Code logs that record exactly that folder as their start, and stops if there is none. Before 0.5.0 it could take a log from `blue-api` when you asked for `blue/api`. Without `--format claude`, it can still use a Codex log from another project.
 
 For Claude Code, use `--latest --format claude --cwd .`. For Codex, [find the log and pass it with `--session`](#recover-a-long-agent-session).
 
