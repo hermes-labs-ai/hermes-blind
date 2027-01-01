@@ -107,7 +107,8 @@ Blind uses Codex’s per-part labels when available. In older logs without
 labels, a pasted copy of a complete workspace instruction block can look
 identical to injected context. From 0.5.1, a Codex goal that comes before your
 first message is shown next to it, or alone if you typed nothing, and is named
-as a goal. Codex can leave the text of a long goal out of the log. Blind then
+as a goal. Other blocks that Codex does not label as typed are shown with the
+note that their origin is unclear. Codex can leave the text of a long goal out of the log. Blind then
 says that it is missing. Your answer to a question from the agent can still be
 taken for the first request. If the anchor is wrong, keep it private and check
 the transcript directly.
@@ -225,11 +226,11 @@ Blind skips records that are not the user's actual conversational turn, includin
 - tool results;
 - sub-agent / sidechain turns;
 - skill or slash-command expansions;
-- `!` shell lines and commands that only control Claude Code, such as `/clear`, `/compact` and `/model` (from 0.5.1). Words you typed after one are shown next to your first message;
+- `!` shell lines and commands that only control Claude Code, such as `/clear`, `/compact` and `/model` (from 0.5.1). Anything you typed after one is shown next to your first message;
 - compaction summaries;
 - system reminders and task notifications;
 - Codex environment context and injected `AGENTS.md` material;
-- text that Codex or a Codex hook writes to keep the agent going (from 0.5.1).
+- text that Codex writes to continue a goal (from 0.5.1).
 
 The `--turn` value is a label for the recovery artifact. Blind does not automatically detect the correct intervention turn.
 
@@ -238,7 +239,7 @@ The `--turn` value is a label for the recovery artifact. Blind does not automati
 `--latest` chooses the newest usable log that contains a user turn. Unless you limit it, that can be another project's log:
 
 - Codex logs are searched for every project, with or without `--cwd`.
-- If the newest session holds only commands such as `/clear` or text that the app wrote, `--latest` stops and writes nothing (from 0.5.1).
+- If the newest session holds commands such as `/clear` or Codex's own goal text but nothing to show, `--latest` stops and writes nothing (from 0.5.1). A goal counts as something to show. A Codex log with only workspace context is passed over.
 - Without `--cwd`, the Claude Code search falls back to every project if it finds nothing for the current folder.
 - With `--latest --format claude --cwd .`, it uses only Claude Code logs that record exactly that folder as their start, and stops if there is none. Before 0.5.0 it could take a log from `blue-api` when you asked for `blue/api`. Without `--format claude`, it can still use a Codex log from another project.
 

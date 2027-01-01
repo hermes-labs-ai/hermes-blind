@@ -12,19 +12,21 @@ minor versions may change the public surface before 1.0.
 - Recovery no longer takes `/clear`, a `!` shell line or Codex's own goal text
   for the original request when a typed message follows.
   - Claude Code: built-in commands that only control the app are passed over,
-    such as `/clear`, `/compact` and `/model`. Words typed after one, as in
-    `/compact keep the test names`, are shown next to the first message with
+    such as `/clear`, `/compact` and `/model`. Anything typed after one, as in
+    `/compact keep the test names` or `/model opus`, is shown next to the first message with
     their origin. All other commands stay, because they can carry a request:
     `/review fix the login`, `/init`, `/plan`, `/goal`, skills and your own
     commands, also if yours has the name of a built-in one.
-  - Codex: a goal that comes before the first message is shown next to it with
-    its origin. It is called set in Codex only if Codex labels it as set by the
-    person. If the log leaves out the text of a long goal, the output says so.
-    Text from Codex hooks is passed over too.
-  - Without a typed message, such a goal or such words take its place, with the
-    origin named. If there are none either, recovery exits 1 and says why.
+  - Codex: goals set or cleared before the first message are shown next to it,
+    in order. If the log leaves out the text of a long goal, the output says so.
+    Codex's own text to continue a goal is passed over. Any other block that
+    Codex does not label as typed, such as hook text, is shown with the note
+    that its origin is unclear.
+  - Without a typed message, a goal, text typed after a command or such a block
+    takes its place, with the origin named. If the log holds no text of that
+    kind, recovery exits 1 and says why.
 - `--latest` stops with exit 1 and writes nothing if the newest session holds
-  only these records. It does not move on to another session's log.
+  such records but no text to show. It does not move on to another session's log.
 - Typed text that quotes Claude Code's command tags is kept as written.
 - `user turns observed` no longer counts these records, so it can be lower than
   before for the same log.

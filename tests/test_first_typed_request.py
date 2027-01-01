@@ -19,7 +19,7 @@ LONG_GOAL = "Port every importer.\n" + "- keep the column order\n" * 40 + "Do no
 HOOK = '<hook_prompt hook_run_id="stop:1">Run the tests before you stop.</hook_prompt>'
 STEERING = (
     '<codex_internal_context source="goal">\nContinue working toward the active thread goal.\n'
-    "</codex_internal_context>"
+    "Keep the full objective intact.\n</codex_internal_context>"
 )
 
 
@@ -56,6 +56,7 @@ def _goal_event(goal):
     return {"type": "event_msg", "payload": {"type": "thread_goal_updated", "goal": {"objective": goal}}}
 
 
+STEERED = _codex(STEERING, "goal.internal_context")
 REPLY = _codex("Working on it.", role="assistant")
 STDOUT = _claude("<local-command-stdout></local-command-stdout>")
 
@@ -76,8 +77,7 @@ def recover(tmp_path, capsys):
 @pytest.mark.parametrize("before", [
     [_claude("<local-command-caveat>Caveat.</local-command-caveat>", isMeta=True), _command("/clear"), STDOUT],
     [_command("/compact"), STDOUT],
-    [_command("/model", "opus"), STDOUT],
-    [_command("/add-dir", "../api"), STDOUT],
+    [_command("/model"), STDOUT],
     [_claude("<bash-input>ls</bash-input>"), _claude("<bash-stdout>a</bash-stdout><bash-stderr></bash-stderr>")],
 ])
 def test_claude_request_after_a_control_command_or_shell_line(recover, before):
@@ -117,13 +117,9 @@ def test_claude_own_command_with_a_built_in_name_is_the_request(recover, name):
     assert "user turns observed: 2" in out
 
 
-@pytest.mark.parametrize("name", ["/clear", "/compact", "/new", "/rename", "/reset"])
-def test_claude_single_word_after_a_command_that_takes_words_is_kept(recover, name):
-    assert f"```\n{name} invoices\n```" in recover([_command(name, "invoices"), _claude(REQUEST)], "claude")[1]
-
-
-def test_claude_single_word_in_a_script_without_spaces_is_kept(recover):
-    assert "/model 請求書を直して" in recover([_command("/model", "請求書を直して"), _claude(REQUEST)], "claude")[1]
+@pytest.mark.parametrize("typed", ["/compact invoices", "/model opus", "/add-dir ../api", "/model 請求書を直して"])
+def test_claude_single_value_after_a_control_command_is_shown_too(recover, typed):
+    assert f"```\n{typed}\n```" in recover([_command(*typed.split()), _claude(REQUEST)], "claude")[1]
 
 
 @pytest.mark.parametrize("command", [
@@ -147,17 +143,48 @@ def test_claude_typed_text_that_quotes_host_tags_is_kept_whole(recover, text):
     assert f"```\n{text}\n```" in recover([_claude(text)], "claude")[1]
 
 
-@pytest.mark.parametrize("kind", ["unknown", None])
-@pytest.mark.parametrize("text", [STEERING, HOOK])
-def test_codex_steering_and_hook_text_is_never_the_request(recover, text, kind):
-    steering = _codex(text, kind)
-    _, out, _ = recover([steering, REPLY, _codex(REQUEST, "user.text")], "codex")
+def test_codex_steering_is_dropped_when_label_source_and_wording_are_codex_s_own(recover):
+    _, out, _ = recover([STEERED, REPLY, _codex(REQUEST, "user.text")], "codex")
     assert f"```\n{REQUEST}\n```" in out
-    assert text not in out and "before this message" not in out
+    assert "Continue working" not in out and "before this message" not in out
 
-    code, out, err = recover([steering, REPLY], "codex")
+    code, out, err = recover([STEERED, REPLY], "codex")
     assert (code, out) == (1, "")
-    assert "text that the app wrote. Pass --session <path> to choose another log." in err
+    assert "or Codex's own text. Pass --session <path> to choose another log." in err
+
+
+SET_BLOCK = '<codex_internal_context source="user_goal">\nUser set the goal: "Audit."\n</codex_internal_context>'
+
+
+@pytest.mark.parametrize(("text", "kind"), [
+    (HOOK, "unknown"),
+    (STEERING, "unknown"),
+    (STEERING, None),
+    (STEERING.replace('"goal"', '"example"'), "goal.internal_context"),
+    (STEERING.replace("Continue working", "Please continue working"), "goal.internal_context"),
+    ('<codex_internal_context source="goal">Corrigez ce paragraphe.</codex_internal_context>', "unknown"),
+    ('<codex_internal_context source="example">User stories are missing. Add a checkout scenario.'
+     "</codex_internal_context>", None),
+    ('<codex_internal_context source="goal">User stories are missing. Add a checkout scenario.'
+     "</codex_internal_context>", None),
+    (SET_BLOCK, None),
+    (SET_BLOCK, "unknown"),
+    (SET_BLOCK, "user.goal.omitted"),
+    (SET_BLOCK.replace('"Audit."', '"Audit" it"'), "user.goal"),
+    (SET_BLOCK.replace('the goal: "Audit."', 'goal status: "paused".'), "user.goal"),
+])
+def test_codex_any_other_block_is_shown_with_an_unclear_origin(recover, text, kind):
+    block = _codex(text, kind)
+    for mode in ("full", "goals", "first-sentence"):
+        _, out, _ = recover([block, _codex("Continue.", "user.text")], "codex", mode)
+        assert '- stated_goal: "Continue"' in out
+        assert f"- before this message: block of text whose origin is unclear:\n\n```\n{text}\n```" in out
+        assert "goal set in Codex" not in out
+
+        code, out, _ = recover([block], "codex", mode)
+        assert code == 0
+        assert "- origin: block of text whose origin is unclear." in out
+        assert f"```\n{text}\n```" in out
 
 
 @pytest.mark.parametrize("block", [STEERING, HOOK, f"Set by me:\n{STEERING}"])
@@ -181,7 +208,7 @@ def test_codex_goal_set_before_the_request_is_shown_next_to_it(recover, mode):
 
 
 def test_codex_goal_without_a_typed_request_is_shown_with_its_origin(recover):
-    code, out, _ = recover([_set(GOAL), _codex(STEERING), REPLY], "codex")
+    code, out, _ = recover([_set(GOAL), STEERED, REPLY], "codex")
     assert code == 0
     assert '- stated_goal: "Keep the importer green"\n- origin: goal set in Codex.' in out
     assert f"```\n{GOAL}\n```" in out
@@ -196,7 +223,7 @@ def test_codex_long_goal_comes_from_the_event_right_after_its_block(recover):
     # Any record in between, and the event can be about a goal the agent set.
     started = {"type": "event_msg", "payload": {"type": "task_started"}}
     _, out, _ = recover([OMITTED, REPLY, _set("The second goal.")], "codex")
-    assert "- also in this log: goal set in Codex. The log leaves its text out." in out
+    assert "- before this text: goal set in Codex. The log leaves its text out." in out
 
     late = [OMITTED, started, _goal_event("Something the agent chose.")]
     code, out, err = recover(late, "codex")
@@ -207,30 +234,38 @@ def test_codex_long_goal_comes_from_the_event_right_after_its_block(recover):
     assert "agent chose" not in out
 
 
-def test_codex_every_goal_before_the_request_is_shown_and_a_cleared_one_says_so(recover):
+@pytest.mark.parametrize("second", ["Audit invoices.", "Ship it."])
+def test_codex_goal_events_before_the_request_are_shown_in_order(recover, second):
     request = _codex(REQUEST, "user.text")
-    rows = [_set(GOAL), _user_goal("User cleared the goal."), _set("Ship it."), request]
-    _, out, _ = recover(rows, "codex")
-    assert f"```\n{REQUEST}\n```" in out
-    assert f"goal set in Codex and later cleared:\n\n```\n{GOAL}\n```" in out
-    assert "goal set in Codex:\n\n```\nShip it.\n```" in out
+    rows = [_set("Audit invoices."), _user_goal("User cleared the goal."), _set(second)]
+    for mode in ("full", "goals", "first-sentence"):
+        _, out, _ = recover([*rows, request], "codex", mode)
+        assert (
+            "- before this message: goal set in Codex:\n\n```\nAudit invoices.\n```\n"
+            "- before this message: goal cleared in Codex.\n"
+            f"- before this message: goal set in Codex:\n\n```\n{second}\n```"
+        ) in out
+        _, out, _ = recover(rows, "codex", mode)
+        assert '- stated_goal: "Audit invoices"\n- origin: goal set in Codex.' in out
+        assert (
+            f"- after this text: goal cleared in Codex.\n- after this text: goal set in Codex:\n\n```\n{second}\n```"
+        ) in out
 
     _, out, _ = recover([request, REPLY, _set(GOAL)], "codex")
     assert "importer" not in out  # after the first request, as with any later turn
 
 
-def test_codex_goal_without_the_label_is_shown_but_not_credited_to_the_person(recover):
-    old_style = STEERING.replace("goal.\n", f"goal.\n<untrusted_objective>\n{GOAL}\n</untrusted_objective>\n")
-    one_line = STEERING.replace("goal.\n", f"goal.\n<objective>{GOAL}</objective>\n")
-    for block in (_codex(old_style, "unknown"), _codex(one_line), _codex(_set(GOAL)["payload"]["content"][0]["text"])):
-        _, out, _ = recover([block, REPLY, _codex(REQUEST, "user.text")], "codex")
-        assert f"which does not show who set it:\n\n```\n{GOAL}\n```" in out
-        assert "goal set in Codex" not in out
-
-
-def test_codex_unlabelled_block_with_other_text_is_shown(recover):
-    pasted = '<codex_internal_context source="goal">Fix this block for me.</codex_internal_context>'
-    assert pasted in recover([_codex(pasted), _codex("Go on.")], "codex")[1]
+def test_codex_later_goal_never_appears_beside_the_first_request(recover):
+    started = {"type": "event_msg", "payload": {"type": "task_started"}}
+    request = _codex("Check the invoice total.", "user.text")
+    later = [OMITTED, _goal_event("Rewrite the unrelated appendix." * 31)]
+    for first in ([OMITTED, started], [OMITTED, _codex("<environment_context>\n</environment_context>")], [OMITTED, STEERED]):
+        for mode in ("full", "goals", "first-sentence"):
+            _, out, _ = recover([*first, request, *later], "codex", mode)
+            assert '- stated_goal: "Check the invoice total"' in out
+            assert out.count("- before this message: goal set in Codex. The log leaves its text out.") == 1
+            assert "appendix" not in out
+        assert "appendix" not in recover([*first, later[1], request], "codex")[1]
 
 
 @pytest.mark.parametrize("pasted", [STEERING, HOOK, _set(GOAL)["payload"]["content"][0]["text"]])
@@ -242,8 +277,7 @@ def test_codex_block_that_the_person_pasted_is_their_text_and_sets_no_goal(recov
 
 @pytest.mark.parametrize("command", [main, evidence_main])
 @pytest.mark.parametrize(("fmt", "newest"), [
-    ("codex", [_codex(STEERING, "unknown")]),
-    ("codex", [_codex(HOOK, "unknown")]),
+    ("codex", [STEERED]),
     ("codex", [OMITTED]),
     ("claude", [_command("/clear"), STDOUT]),
     ("claude", [_claude("<bash-input>ls</bash-input>")]),

@@ -152,7 +152,7 @@ def _findings_for_stats(stats: ParseStats) -> list[dict[str, Any]]:
                 "output and skill expansions, compaction summaries, interruption markers, and "
                 "injected context (system reminders, task notifications, Codex environment "
                 "context and AGENTS.md instructions) are not user turns. Nor are shell lines, commands "
-                "that only control Claude Code such as /clear, and Codex goal blocks and hook prompts.",
+                "that only control Claude Code such as /clear, and blocks that Codex or a hook wrote.",
             )
         )
     if stats.user_turns_before_first_assistant >= 2:

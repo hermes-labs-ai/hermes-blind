@@ -125,8 +125,8 @@ def _skip_reason(path: Path, fmt: str) -> str | None:
     """Why ``path`` cannot be the current session, or ``None`` if it can.
 
     A usable log has at least one user turn according to the existing parser.
-    A log that holds only commands such as /clear or text that the app wrote
-    counts too: it can be the current session. Recovery then stops and says so
+    A log that holds only commands such as /clear or Codex's own text counts
+    too: it can be the current session. Recovery then stops and says so
     instead of moving on to another session's log.
     A sub-agent-only log and an empty log have none; an unreadable file or one
     that is not valid UTF-8 cannot be read at all. Lines that are not valid
