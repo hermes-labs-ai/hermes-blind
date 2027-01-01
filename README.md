@@ -198,7 +198,7 @@ the work, you may need the user's original wording alongside the current plan.
 - **Extract the first request.** Look for the first user turn, skipping supported forms of tool output, sub-agent turns, compaction summaries and injected context.
 - **Generate a compact anchor.** Produce Markdown that can be inspected before it is reintroduced to an agent.
 - **Choose how much to recover.** Use `full` to keep the whole request, up to 4,000 characters. `goals` and `first-sentence` are shorter and leave text out.
-- **Work across agent hosts.** Install the portable skill/plugin surface in Claude Code, Codex CLI, or Gemini CLI.
+- **Work across agent hosts.** Install the skill in Claude Code, Codex CLI, Gemini CLI, or GitHub Copilot CLI.
 - **Inject at a chosen turn.** Hermes Agent can call Blind through a `pre_llm_call` hook.
 - **Wrap evaluation prompts.** Add explicit evidence and uncertainty constraints without calling a model.
 
@@ -274,7 +274,7 @@ The intervention point is chosen by the developer or harness. It is not an autom
 
 ## Portable plugin / skill installation
 
-The repository ships a portable plugin/skill surface for Claude Code, Codex CLI, and Gemini CLI.
+Choose your agent host below. For session recovery, use a Claude Code or Codex JSONL file.
 
 ### Claude Code
 
@@ -289,6 +289,30 @@ claude plugin install hermes-blind@hermes-blind
 codex plugin marketplace add hermes-labs-ai/hermes-blind
 codex plugin add hermes-blind@hermes-blind
 ```
+
+### GitHub Copilot CLI
+
+Use the [Hermes Labs marketplace](https://github.com/hermes-labs-ai/plugins).
+Skip the first command if you already registered it.
+
+```bash
+copilot plugin marketplace add hermes-labs-ai/plugins
+copilot plugin install hermes-blind@hermes-labs-copilot
+copilot skill list
+```
+
+Look for the enabled `hermes-blind` skill. Copilot hosts the instructions.
+Hermes Blind reads only Claude Code and Codex JSONL, so it cannot recover
+requests from Copilot logs. For your own session, specify the exact file
+and compare the recovered text with the first request before using it.
+
+Try the bundled synthetic session with `uvx hermes-blind==0.5.0 demo`.
+The first request includes both a clean install and keeping existing
+configuration files intact. No personal session is needed.
+
+To remove the skill, run
+`copilot plugin uninstall hermes-blind@hermes-labs-copilot` and check
+`copilot skill list` again. This leaves the shared marketplace registered.
 
 ### Gemini CLI
 
