@@ -8,6 +8,30 @@ minor versions may change the public surface before 1.0.
 
 ## [Unreleased]
 
+### Changed
+- Recovery output says when it does not hold the whole first message. The
+  default `goals` mode and `first-sentence` used to drop text silently,
+  including rules such as "Do not change the CSV column order." They now stay
+  silent only if the output holds the exact message, apart from the full stop
+  that the stated goal never prints. `full` gives the number of characters past
+  its 4,000 limit. The notice is an `- incomplete:` line in the anchor, and
+  `hermes-blind apply` repeats it on stderr. Output that holds the whole message
+  is unchanged. So are the default mode and the exit status.
+
+### Fixed
+- `--latest --cwd PATH` no longer uses a Claude Code log from a session that
+  started in a different folder. Claude Code keeps the logs of folders such as
+  `blue/api` and `blue-api` in one place, and the newest was used whichever
+  folder it came from. The folder recorded in the log must now be exactly PATH,
+  with symlinks in PATH resolved. If no log can be confirmed, the command exits
+  1, writes nothing and points to `--session`. This can stop a command that
+  worked before, for example after a project folder was renamed, or if PATH has
+  different letter case. An empty `--cwd` is now an error instead of a search of
+  every project.
+  Projects that used the same path, such as `/workspace` in two containers, cannot
+  be told apart. Nor can a session that was forked from another project.
+  `--latest` without `--cwd` and the search for Codex logs are unchanged.
+
 ## [0.4.2] — 2026-12-31
 
 ### Fixed

@@ -27,7 +27,7 @@ from hermes_blind.discover import (  # noqa: E402
 )
 from hermes_blind.evidence import main as evidence_main  # noqa: E402
 
-PROJECT = Path("/home/dev/app")
+PROJECT = Path("/nowhere/dev/app")
 
 
 def _write(path: Path, records: list[dict], mtime: float) -> Path:
@@ -39,9 +39,11 @@ def _write(path: Path, records: list[dict], mtime: float) -> Path:
     return path
 
 
-def _claude_session(text: str = "Ship the onboarding flow.") -> list[dict]:
+def _claude_session(
+    text: str = "Ship the onboarding flow.", cwd: Path | str = PROJECT
+) -> list[dict]:
     return [
-        {"type": "user", "message": {"role": "user", "content": text}},
+        {"type": "user", "cwd": str(cwd), "message": {"role": "user", "content": text}},
         {"type": "assistant", "message": {"role": "assistant", "content": "ok"}},
     ]
 
@@ -91,7 +93,7 @@ def _project_dir(home: Path, project: Path = PROJECT) -> Path:
 
 
 def test_project_directory_name_is_the_path_with_separators_as_dashes():
-    assert encoded_project_names(Path("/home/dev/app"))[0] == "-home-dev-app"
+    assert encoded_project_names(Path("/nowhere/dev/app"))[0] == "-nowhere-dev-app"
 
 
 def test_a_punctuated_path_also_offers_a_folded_candidate():
@@ -225,7 +227,7 @@ def test_nothing_found_names_every_location_it_looked_in(home):
         discover_latest(cwd=PROJECT)
     message = str(error.value)
     assert "no session log found" in message
-    assert ".claude/projects/-home-dev-app" in message
+    assert ".claude/projects/-nowhere-dev-app" in message
     assert ".codex/sessions" in message
     assert "--session" in message
 
@@ -311,25 +313,19 @@ def test_evidence_requires_a_session_or_latest(capsys):
     assert exit_info.value.code == 2
 
 
-def test_a_symlinked_project_directory_is_found_under_its_literal_path(home, tmp_path):
-    """Claude Code encodes the cwd it was launched with, not its real path.
-
-    A project reached through a symlink (and, on macOS, any path under
-    /tmp or /home) logs under the literal encoding. Discovery must look
-    there, not only under the resolved one.
-    """
+def test_a_symlinked_project_directory_is_found_by_its_real_path(home, tmp_path):
+    """Claude Code 2.1.358 records the real path when it is started through a link."""
     real = tmp_path / "real" / "app"
     real.mkdir(parents=True)
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
-    assert link.resolve() != link
 
-    chosen = _write(_project_dir(home, link) / "s.jsonl", _claude_session(), 1_000)
+    chosen = _write(_project_dir(home, real) / "s.jsonl", _claude_session(cwd=real), 1_000)
+    assert discover_latest(cwd=link).path == chosen
 
-    found = discover_latest(cwd=link)
-
-    assert found.path == chosen
-    assert found.fmt == "claude"
+    _write(chosen, _claude_session(cwd=link), 1_000)
+    with pytest.raises(DiscoveryError, match="could not confirm"):
+        discover_latest(cwd=link)
 
 
 # ---------------------------------------------------------------------------
@@ -475,3 +471,145 @@ def test_apply_latest_prints_skipped_logs_on_stderr(home, tmp_path, capsys):
     err = capsys.readouterr().err
     assert "1 newer log(s) skipped" in err
     assert "  skipped sub.jsonl: no user turn" in err
+
+
+# ---------------------------------------------------------------------------
+# --cwd: only sessions started in that folder
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def twins(home, tmp_path):
+    """Two projects whose logs Claude Code keeps in one directory."""
+    mine, other = tmp_path / "blue" / "api", tmp_path / "blue-api"
+    mine.mkdir(parents=True)
+    other.mkdir()
+    logs = _project_dir(home, mine)
+    assert logs == _project_dir(home, other)
+    return mine, other, logs
+
+
+def _latest(cwd, out, command=apply_main):
+    args = ["--latest", "--format", "claude", "--cwd", str(cwd), "--anchor-mode", "full"]
+    return command(args + (["--out", str(out)] if command is apply_main else []))
+
+
+def test_cwd_skips_a_newer_log_from_a_project_that_shares_the_directory(twins, tmp_path, capsys):
+    mine, other, logs = twins
+    _write(logs / "mine.jsonl", _claude_session("My request.", mine), 1_000)
+    _write(logs / "other.jsonl", _claude_session("Private request.", other), 9_000)
+    out = tmp_path / "recovery.md"
+
+    assert _latest(mine, out) == 0
+
+    assert "My request." in out.read_text(encoding="utf-8")
+    err = capsys.readouterr().err
+    assert "skipped other.jsonl: started in another folder" in err
+    assert _latest(other, tmp_path / "other.md") == 0
+    assert "Private request." in (tmp_path / "other.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("command", [apply_main, evidence_main])
+def test_cwd_stops_when_only_the_other_project_has_a_log(twins, tmp_path, capsys, command):
+    mine, other, logs = twins
+    _write(logs / "other.jsonl", _claude_session("Private request.", other), 9_000)
+    out = tmp_path / "recovery.md"
+
+    assert _latest(mine, out, command) == 1
+
+    captured = capsys.readouterr()
+    assert not out.exists()
+    assert captured.out == ""
+    assert "could not confirm" in captured.err and "--session" in captured.err
+    assert "Private request" not in captured.err
+
+
+def test_the_folder_a_session_started_in_counts_not_the_ones_it_moved_to(twins):
+    mine, other, logs = twins
+    moved = _claude_session("Mine.", mine) + _claude_session("Later.", mine / "src")
+    wanted = _write(logs / "mine.jsonl", moved, 1_000)
+    visitor = _claude_session("Theirs.", other) + _claude_session("Later.", mine)
+    _write(logs / "other.jsonl", visitor, 9_000)
+
+    assert discover_latest(fmt="claude", cwd=mine).path == wanted
+
+
+def test_records_without_a_folder_before_the_first_message_are_passed_over(twins):
+    mine, _, logs = twins
+    records = [{"type": "queue-operation"}, {"type": "file-history-snapshot"}]
+    wanted = _write(logs / "s.jsonl", records + _claude_session("Mine.", mine), 1_000)
+
+    assert discover_latest(fmt="claude", cwd=mine).path == wanted
+
+
+NO_FOLDER = {"type": "user", "message": {"role": "user", "content": "Private request."}}
+
+
+@pytest.mark.parametrize("first_line", [
+    json.dumps(NO_FOLDER),
+    json.dumps({**NO_FOLDER, "cwd": None}),
+    json.dumps({**NO_FOLDER, "cwd": ""}),
+    json.dumps({**NO_FOLDER, "cwd": "."}),
+    json.dumps({**NO_FOLDER, "cwd": 0}),
+    json.dumps({**NO_FOLDER, "cwd": ["x"]}),
+    json.dumps(NO_FOLDER)[:-9],
+    "[1]",
+])
+def test_a_log_that_does_not_show_its_first_folder_is_not_used(twins, monkeypatch, first_line):
+    mine, _, logs = twins
+    path = _write(logs / "s.jsonl", _claude_session("Later.", mine), 1_000)
+    path.write_text(first_line + "\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+
+    monkeypatch.chdir(mine)
+    with pytest.raises(DiscoveryError, match="could not confirm") as error:
+        discover_latest(fmt="claude", cwd=mine)
+    assert "s.jsonl: does not show which folder it started in" in str(error.value)
+
+
+def test_cwd_accepts_other_spellings_of_the_same_folder(twins, tmp_path, monkeypatch):
+    mine, _, logs = twins
+    link = tmp_path / "link"
+    link.symlink_to(mine, target_is_directory=True)
+    wanted = _write(logs / "s.jsonl", _claude_session("Mine.", mine), 1_000)
+    monkeypatch.chdir(mine)
+
+    for spelling in (f"{mine}/", str(link), ".", f"{mine}/../api"):
+        assert discover_latest(fmt="claude", cwd=Path(spelling)).path == wanted, spelling
+
+
+def test_another_letter_case_is_not_guessed(twins):
+    mine, _, logs = twins
+    _write(logs / "s.jsonl", _claude_session("Mine.", mine), 1_000)
+
+    with pytest.raises(DiscoveryError, match="--session"):
+        discover_latest(fmt="claude", cwd=mine.with_name("API"))
+
+
+def test_a_link_left_where_another_project_was_does_not_count(twins, tmp_path):
+    mine, other, logs = twins
+    wanted = _write(logs / "mine.jsonl", _claude_session("Mine.", mine), 1_000)
+    _write(logs / "other.jsonl", _claude_session("Private request.", other), 9_000)
+    other.rename(tmp_path / "moved")
+    other.symlink_to(mine, target_is_directory=True)
+
+    assert discover_latest(fmt="claude", cwd=mine).path == wanted
+    assert discover_latest(fmt="claude", cwd=other).path == wanted
+
+
+def test_a_renamed_folder_stops_and_points_to_session(twins, tmp_path):
+    mine, _, logs = twins
+    _write(logs / "s.jsonl", _claude_session("Mine.", mine), 1_000)
+    renamed = mine.rename(tmp_path / "blue" / "renamed")
+
+    with pytest.raises(DiscoveryError, match="--session"):
+        discover_latest(fmt="claude", cwd=renamed)
+
+
+@pytest.mark.parametrize("command", [apply_main, evidence_main])
+def test_an_empty_cwd_is_an_error_not_a_search_of_every_project(home, capsys, command):
+    _write(home / ".claude" / "projects" / "-x" / "s.jsonl", _claude_session("Private."), 1_000)
+
+    with pytest.raises(SystemExit) as exit_info:
+        command(["--latest", "--cwd", ""])
+    assert exit_info.value.code == 2
+    assert "Private" not in capsys.readouterr().out

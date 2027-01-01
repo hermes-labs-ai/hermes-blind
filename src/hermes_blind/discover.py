@@ -16,12 +16,19 @@ existing parser whether they contain a user turn (a sub-agent-only log has
 none and is not the session you are in), and it writes nothing. It happens
 only when ``--latest`` is passed; ``--session`` remains explicit.
 
+The encoding is not unique: ``blue/api`` and ``blue-api`` share one directory.
+So when a project directory is named with ``--cwd``, a Claude Code log is only
+used if the folder recorded inside it is that directory. The two paths are
+compared as text, never by what is at the recorded path today: a project can
+move away and leave a link to another project in its place.
+
 Nothing is guessed: when no candidate is found, or when the two newest
 candidates are indistinguishable, discovery refuses and says what to pass
 instead.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass
@@ -143,6 +150,41 @@ def _has_user_turn(path: Path, fmt: str) -> bool:
     return _skip_reason(path, fmt) is None
 
 
+def _start_folder(path: Path) -> str | None:
+    """The folder a Claude Code session started in, or ``None`` if not certain.
+
+    It is the first ``cwd`` in the log; later ones follow the session when it
+    changes folder. A damaged line or a user record before it could belong to
+    another folder, so neither is passed over.
+    """
+    try:
+        with open(path, encoding="utf-8") as lines:
+            for line in lines:
+                if not line.strip():
+                    continue
+                record = json.loads(line)
+                if not isinstance(record, dict):
+                    return None
+                if "cwd" in record:
+                    folder = record["cwd"]
+                    return folder if isinstance(folder, str) and os.path.isabs(folder) else None
+                if record.get("type") == "user":
+                    return None
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+def _folder_reason(path: Path, wanted: str) -> str | None:
+    """Why ``path`` is not confirmed as a session started in ``wanted``."""
+    recorded = _start_folder(path)
+    if recorded is None:
+        return "does not show which folder it started in"
+    if recorded != wanted:
+        return "started in another folder"
+    return None
+
+
 def _claude_pool(
     cwd: Path | None, env: dict[str, str] | None, searched: list[str]
 ) -> list[tuple[str, str, list[Path]]]:
@@ -206,11 +248,12 @@ def discover_latest(
     the newest file wins. ``cwd`` scopes the Claude Code search to one
     project directory — when it is omitted the current working directory is
     used, and a search that finds nothing for it widens to every project
-    directory. An explicit ``cwd`` never widens. Codex rollouts are not
-    per-project and are always searched whole.
+    directory. An explicit ``cwd`` never widens, and a Claude Code log must
+    record exactly that path as the folder its session started in. Codex
+    rollouts are not per-project and are always searched whole.
 
     Raises :class:`DiscoveryError` when nothing is found, when no candidate
-    carries a user turn, or when the two newest candidates share a
+    carries a user turn and passes the folder check, or when the two newest candidates share a
     modification time and so cannot be ranked.
     """
     if fmt not in FORMATS:
@@ -241,12 +284,18 @@ def discover_latest(
     # ambiguity check below sees the same pair on every run.
     entries.sort(key=lambda entry: (-entry[0], str(entry[1])))
 
+    # Claude Code records the real path, without symlinks, of the folder it runs in.
+    wanted = os.path.realpath(Path(cwd).expanduser()) if cwd is not None else None
+    unconfirmed = False
     skipped = 0
     skipped_logs: list[SkippedLog] = []
     chosen: tuple[int, Path, str, str] | None = None
     runner_up: tuple[int, Path, str, str] | None = None
     for entry in entries:
         reason = _skip_reason(entry[1], entry[2])
+        if reason is None and wanted is not None and entry[2] == "claude":
+            reason = _folder_reason(entry[1], wanted)
+            unconfirmed = unconfirmed or reason is not None
         if reason is not None:
             if chosen is None:
                 skipped += 1
@@ -259,6 +308,13 @@ def discover_latest(
         runner_up = entry
         break
 
+    if chosen is None and unconfirmed:
+        raise DiscoveryError(
+            f"found {len(entries)} session log(s) but could not confirm that any "
+            f"started in {wanted}.\n"
+            f"{_skipped_lines(skipped_logs, skipped)}"
+            "Pass --session <path> to name one explicitly."
+        )
     if chosen is None:
         raise DiscoveryError(
             f"found {len(entries)} session log(s) but none contains a user turn "

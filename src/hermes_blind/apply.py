@@ -13,14 +13,16 @@ Two modes:
 
 2. Build a recovery scaffold for a Claude Code or Codex session JSONL:
 
-       hermes-blind apply --latest --turn 9 --out recovered.md
+       hermes-blind apply --latest --format claude --cwd "$PWD" \\
+                          --anchor-mode full --turn 9 --out recovered.md
        hermes-blind apply --session ~/.claude/projects/<id>.jsonl \\
-                          --turn 9 --out recovered.md
+                          --anchor-mode full --turn 9 --out recovered.md
 
-   Reads the session JSONL, extracts goal-carrying sentences from the first
-   user turn, and emits a markdown recovery block. Deterministic — no model
-   or network call. The output can contain user text; inspect it before
-   sharing.
+   Reads the session JSONL and emits a markdown recovery block from the first
+   user turn: the whole text with ``--anchor-mode full``, or only its
+   goal-carrying sentences by default. A block that does not hold the whole
+   text says so. Deterministic — no model or network call. The output can contain
+   user text; inspect it before sharing.
 
    ``--latest`` finds this session's log instead of being handed one; see
    hermes_blind.discover. ``--session`` stays explicit and is unchanged.
@@ -364,6 +366,19 @@ def unmatched_sentences(text: str) -> list[str]:
     return [s for s in _split_sentences(text) if not _GOAL_VERB_RE.search(s)]
 
 
+def _shows_whole_text(text: str, stated_goal: str, additional: list[str]) -> bool:
+    """Whether the stated goal and the goals listed after it are all of ``text``.
+
+    Exact on purpose: case, punctuation and line breaks count, because any of
+    them can carry a rule. The one exception is a full stop at the end of the
+    stated goal, which the anchor never prints.
+    """
+    return bool(stated_goal) and text in (
+        " ".join([stated_goal, *additional]),
+        " ".join([f"{stated_goal}.", *additional]),
+    )
+
+
 def build_recovery_scaffold(
     jsonl_path: Path,
     turn: int,
@@ -386,9 +401,25 @@ def build_recovery_scaffold(
     JSONL), "codex" (Codex rollout JSONL), or "auto" (sniff first line).
     ``session_name`` overrides the filename displayed for a bundled resource.
 
+    A scaffold that does not show all of turn 1 says so.
+
     Emits a scaffold compatible with the v1 anchor-template — the next turn
     can prepend this block to re-anchor on the original intent.
     """
+    return _anchor_from_session(
+        jsonl_path, turn, anchor_mode=anchor_mode, fmt=fmt, session_name=session_name
+    ).markdown
+
+
+def _anchor_from_session(
+    jsonl_path: Path,
+    turn: int,
+    *,
+    anchor_mode: str,
+    fmt: str,
+    session_name: str | None = None,
+) -> AnchorResult:
+    """Read one session log and build its anchor."""
     if jsonl_path.is_dir():
         raise ValueError(f"session path is a directory: {jsonl_path.name}")
     if not jsonl_path.is_file():
@@ -400,7 +431,7 @@ def build_recovery_scaffold(
     user_turns = list(iterator(jsonl_path))
     if not user_turns:
         raise ValueError(f"no user turns found in {jsonl_path.name}")
-    return build_recovery_scaffold_from_user_texts(
+    return build_anchor(
         [text for _, text in user_turns],
         turn,
         anchor_mode=anchor_mode,
@@ -430,6 +461,7 @@ class AnchorResult:
     turn: int
     session_name: str
     markdown: str
+    incomplete: str = ""
 
 
 def build_recovery_scaffold_from_user_texts(
@@ -503,7 +535,8 @@ def build_anchor(
             anchor_lines.extend(
                 f"  {i}. {g}" for i, g in enumerate(additional, 1)
             )
-    elif anchor_mode == "full":
+    incomplete = ""
+    if anchor_mode == "full":
         full = first[:_MAX_FULL_CHARS]
         full_truncated = len(first) > _MAX_FULL_CHARS
         suffix = " …[truncated]" if full_truncated else ""
@@ -517,6 +550,19 @@ def build_anchor(
         anchor_lines.append(fence)
         anchor_lines.append(full + suffix)
         anchor_lines.append(fence)
+        if full_truncated:
+            incomplete = (
+                f"the last {len(first) - _MAX_FULL_CHARS:,} of {len(first):,} characters "
+                "of the first message are missing. Read them in the original message."
+            )
+    elif not _shows_whole_text(first, stated_goal, additional):
+        incomplete = (
+            "this is not the whole first message. Rules, other text or line breaks "
+            "may be missing. Use --anchor-mode full to keep the message as written, "
+            f"up to {_MAX_FULL_CHARS:,} characters."
+        )
+    if incomplete:
+        anchor_lines.append(f"- incomplete: {incomplete}")
 
     lines = [
         f"# Recovery scaffold (anchor-extracted from turn 1, applied at turn {turn})",
@@ -549,6 +595,7 @@ def build_anchor(
         turn=turn,
         session_name=session_name,
         markdown="\n".join(lines) + "\n",
+        incomplete=incomplete,
     )
 
 
@@ -591,16 +638,23 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument(
         "--latest",
         action="store_true",
-        help="Recovery mode on this session's log, found automatically: the "
-             "newest log under ~/.claude/projects/<this directory> (or "
-             "~/.codex/sessions), skipping logs with no user turn. Honors "
+        help="Recovery mode on the newest log with a user turn, which can be "
+             "from another session or project. Codex logs are always searched "
+             "for all projects. For Claude Code, add --format claude --cwd "
+             "PATH to use only sessions started in PATH. Honors "
              "CLAUDE_CONFIG_DIR and CODEX_HOME. Mutually exclusive with "
              "--session.",
     )
     p.add_argument(
         "--cwd",
-        help="Project directory whose Claude Code log --latest should look "
-             "for. Default: the current directory.",
+        help="With --latest, use only Claude Code logs whose first recorded "
+             "folder is exactly this path, with symlinks in it resolved. If "
+             "none is, stop and write nothing. Projects that used the same "
+             "path, and sessions forked from another project, cannot be told "
+             "apart, so check the first lines of the output before you reuse "
+             "it. Codex logs are not filtered. Without --cwd, --latest "
+             "starts with the current directory's logs, which can include "
+             "another project's, and falls back to all projects.",
     )
     p.add_argument(
         "--turn", type=int, default=9,
@@ -621,10 +675,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--anchor-mode", default="goals",
         choices=("first-sentence", "goals", "full"),
-        help="Anchor extraction mode (mode 2). 'goals' (default) keeps every "
-             "goal-carrying sentence of turn 1 so dictated multi-goal "
-             "missions are not truncated; 'first-sentence' is the legacy "
-             "240-char behavior; 'full' embeds the whole turn-1 text.",
+        help="Anchor extraction mode (mode 2). 'full' keeps the whole first "
+             "message, up to 4,000 characters. 'goals' (default) keeps the "
+             "opening and up to 12 sentences with a goal word such as 'fix' "
+             "or 'test', and can leave out rules such as 'do not ...'. "
+             "'first-sentence' keeps up to 240 characters. The output says "
+             "so when it does not hold the whole message.",
     )
     p.add_argument(
         "--format", default="auto", dest="fmt",
@@ -636,6 +692,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.turn < 1:
         p.error("--turn must be at least 1")
 
+    if args.cwd == "":
+        p.error("--cwd must not be empty")
     if args.cwd and not args.latest:
         print("hermes-blind apply: --cwd only applies with --latest", file=sys.stderr)
         return 2
@@ -660,7 +718,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if session is not None:
         try:
-            md = build_recovery_scaffold(
+            anchor = _anchor_from_session(
                 session, args.turn, anchor_mode=args.anchor_mode, fmt=fmt,
             )
         except (FileNotFoundError, ValueError) as e:
@@ -683,7 +741,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"hermes-blind apply: use a regular output file: {out_path.name}", file=sys.stderr)
                 return 2
             try:
-                _write_recovery(out_path, md, replace=args.force)
+                _write_recovery(out_path, anchor.markdown, replace=args.force)
             except FileExistsError:
                 print(
                     "hermes-blind apply: output already exists; pass --force "
@@ -696,7 +754,9 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print(f"wrote {args.out}", file=sys.stderr)
         else:
-            sys.stdout.write(md)
+            sys.stdout.write(anchor.markdown)
+        if anchor.incomplete:
+            print(f"hermes-blind apply: incomplete: {anchor.incomplete}", file=sys.stderr)
         return 0
 
     prompt = args.prompt if args.prompt is not None else sys.stdin.read()

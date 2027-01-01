@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import random
 import stat
 from pathlib import Path
 
@@ -235,6 +236,139 @@ def test_full_mode_embeds_whole_turn(tmp_path):
     md = build_recovery_scaffold(session, turn=9, anchor_mode="full")
     assert "full turn-1 text:" in md
     assert "weather was nice" in md
+
+
+# Ten common ways to state a rule. The goal-word list matches only the last two.
+RULES_WITHOUT_A_GOAL_WORD = [
+    "Do not change the CSV column order.",
+    "Don't touch the payments module.",
+    "Never delete customer records.",
+    "You must not push to main.",
+    "Leave the public API unchanged.",
+    "Only edit files under src/export.",
+    "The old endpoint has to keep working until March.",
+    "No new dependencies.",
+]
+RULES_WITH_A_GOAL_WORD = [
+    "Ask me before you run a migration.",
+    "Make sure the tests pass.",
+]
+
+
+NOT_WHOLE = "incomplete: this is not the whole first message."
+
+
+@pytest.mark.parametrize("last", ["", " Then run the export once."])
+@pytest.mark.parametrize("rule", RULES_WITHOUT_A_GOAL_WORD + RULES_WITH_A_GOAL_WORD)
+def test_a_rule_is_kept_or_the_anchor_says_it_is_incomplete(tmp_path, capsys, rule, last):
+    session = _write_session(tmp_path, ["Migrate the billing export to the new API. " + rule + last])
+
+    assert main(["--session", str(session)]) == 0
+    out, err = capsys.readouterr()
+    if rule in RULES_WITH_A_GOAL_WORD:
+        assert rule in out
+        assert "incomplete" not in out + err
+    else:
+        assert rule not in out
+        for stream in (out, err):
+            assert NOT_WHOLE in stream and "--anchor-mode full" in stream
+
+    assert main(["--session", str(session), "--anchor-mode", "full"]) == 0
+    out, err = capsys.readouterr()
+    assert rule in out
+    assert "incomplete" not in out + err
+
+
+def test_notice_reaches_stderr_when_the_anchor_goes_to_a_file(tmp_path, capsys):
+    session = _write_session(tmp_path, ["Fix the parser. Never delete customer records."])
+    out = tmp_path / "recovery.md"
+    assert main(["--session", str(session), "--out", str(out)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert NOT_WHOLE in captured.err
+    assert f"- {NOT_WHOLE}" in out.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("text", [
+    # Differs from the opening only in case, so the goal list drops it.
+    "Do not remove ID. Do not remove id.",
+    "Do not remove ID. Do not remove id. Never touch payments.",
+    # Indentation is lost when a listed sentence is put on one line.
+    "Fix this. Then run:\n```python\nif ready:\n    send()\n    log()\n```",
+    "Fix the parser.\n\nTest it on\nthree files.",
+    # Nothing is left of these once the final full stop goes.
+    ".", "...", ".. Fix it.",
+    "Fix these. 1. Do not rename. 2. Never push.",
+    "Fix it:\n- Test it\n- No new dependencies",
+    # Past the 12-sentence cap, the 220-character cut and the 240-character cut.
+    "Fix it. " + " ".join(f"Test case {i}." for i in range(1, 15)),
+    "Fix it. Test " + "a" * 230 + " but keep the columns.",
+    "Fix " + "a" * 250 + " but keep the columns.",
+    # Dropped as a near-duplicate of the opening, although it adds a rule.
+    "Fix the parser. Fix the parser without new dependencies.",
+])
+def test_goals_mode_says_when_it_is_not_the_exact_message(tmp_path, text):
+    session = _write_session(tmp_path, [text])
+    assert f"- {NOT_WHOLE}" in build_recovery_scaffold(session, turn=9)
+    full = build_recovery_scaffold(session, turn=9, anchor_mode="full")
+    assert text in full and "incomplete" not in full
+
+
+@pytest.mark.parametrize("text", [
+    "fix the login bug",
+    "Fix the login bug.",
+    "?",
+    "Fix the parser. Then test it.",
+    "Fix the parser. Test it on three files. Then run it!",
+])
+def test_no_notice_when_the_whole_message_is_shown(tmp_path, text):
+    assert "incomplete" not in build_recovery_scaffold(_write_session(tmp_path, [text]), turn=9)
+
+
+def test_first_sentence_mode_says_when_it_is_not_the_whole_message(tmp_path):
+    session = _write_session(tmp_path, ["Fix the parser. Test it. No new dependencies."])
+    md = build_recovery_scaffold(session, turn=9, anchor_mode="first-sentence")
+    assert f"- {NOT_WHOLE}" in md
+
+
+@pytest.mark.parametrize("mode", ["goals", "first-sentence"])
+def test_random_messages_are_shown_exactly_or_marked_incomplete(mode):
+    """Checks the printed anchor itself, so it does not rely on how the code decides."""
+    rng = random.Random(20270101)
+    words = ["fix", "Fix", "test", "ID", "id", "Never", "do not", "rename", "é", "列", "`x`", "```", "-", "1.", "e.g.", '"q"', "."]
+    gaps = [" "] * 12 + [". "] * 6 + ["! ", "? ", "\n", "\n\n", ":\n", ".\n", "  ", "\n    ", "\t", "。", "... "]
+    silent = 0
+    for _ in range(20_000):
+        size = rng.choice([1, 2, 3, 5, 12, 60])
+        text = "".join(rng.choice(words) + rng.choice(gaps) for _ in range(size)).strip()
+        md = build_recovery_scaffold_from_user_texts([text], 9, anchor_mode=mode)
+        if "- incomplete: " in md:
+            continue
+        silent += 1
+        shown = md.split("## Original anchor\n")[1].split("\n\n## Session state")[0]
+        stated, _, listed = shown.partition("\n- goal set (")
+        parts = [stated.removeprefix('- stated_goal: "').removesuffix('"')]
+        parts += [line.split(". ", 1)[1] for line in listed.splitlines()[1:]]
+        # Walk the message: only one full stop and single spaces may separate the parts.
+        rest = text
+        for index, part in enumerate(parts):
+            assert part and rest.startswith(part), (text, md)
+            rest = rest[len(part):]
+            if index == 0:
+                rest = rest.removeprefix(".")
+            if index < len(parts) - 1:
+                assert rest.startswith(" "), (text, md)
+                rest = rest[1:]
+        assert rest == "", (text, md)
+    assert silent > 200
+
+
+@pytest.mark.parametrize("length, missing", [(4000, None), (4001, "the last 1 of 4,001 characters"), (5234, "the last 1,234 of 5,234 characters")])
+def test_full_mode_reports_characters_past_the_limit(tmp_path, length, missing):
+    text = ("Fix it. " + "a" * 6000)[:length]
+    md = build_recovery_scaffold(_write_session(tmp_path, [text]), turn=9, anchor_mode="full")
+    assert ("…[truncated]" in md) is (missing is not None)
+    assert f"- incomplete: {missing}" in md if missing else "incomplete" not in md
 
 
 def test_single_goal_seed_emits_no_goal_set(tmp_path):
