@@ -19,8 +19,12 @@ makes no model calls, and sends no network requests
    number and the runner from step 1 (`hermes-blind ...` or
    `uvx hermes-blind==0.4.2 ...`):
    ```
-   hermes-blind apply --latest --format auto --turn <N> --out recovery.md
+   hermes-blind apply --latest --format auto --anchor-mode full --turn <N> --out recovery.md
    ```
+   Keep `--anchor-mode full`. It copies the whole first message, up to 4,000
+   characters. The default mode, `goals`, leaves out sentences without a goal
+   word such as "fix" or "test". Many "do not" rules have none, and 0.4.2
+   gives no warning.
    `--latest` finds this session's log itself — the newest log under
    `~/.claude/projects/<this directory>` or `~/.codex/sessions/` that has a
    user turn — and prints the file it chose to stderr. It respects
@@ -36,15 +40,18 @@ makes no model calls, and sends no network requests
    Find the log by hand — Claude Code: under `~/.claude/projects/`; Codex:
    under `~/.codex/sessions/` — and pass it instead of `--latest`:
    ```
-   hermes-blind apply --session <path> --format auto --turn <N> --out recovery.md
+   hermes-blind apply --session <path> --format auto --anchor-mode full --turn <N> --out recovery.md
    ```
 4. Check the anchor against the first human request in the selected log.
+   If the text ends with `…[truncated]`, the message was longer than 4,000
+   characters. Read the rest in the log before you restate the request.
    In Codex sessions, releases before 0.4.2 can select an injected
    `# AGENTS.md instructions` heading. In sessions that use Codex goals,
    0.4.2 can still select a generated
    `<codex_internal_context source="user_goal">` block. If the anchor holds
    workspace context or that block, discard that suggestion.
-   Show the user the verified goal and restate it before continuing.
+   Show the user the verified goal and every rule in the message, and restate
+   them before continuing.
    Leave out attachment paths and workspace rules.
    If you cannot identify the request, say so instead of guessing.
 

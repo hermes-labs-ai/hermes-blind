@@ -6,8 +6,8 @@
 
 - `wrap(prompt, variant="v1")`: prepend an evidence-gating evaluation prefix.
 - `extract_disclosure(response)`: parse an optional disclosure line.
-- `hermes-blind apply --session ...`: extract a turn-one goal anchor from
-  Claude Code or Codex JSONL.
+- `hermes-blind apply --session ... --anchor-mode full`: recover the first user
+  message from Claude Code or Codex JSONL.
 - `compose_intent(...)`: add optional intent-debias and scope-class framing.
 
 The package is deterministic. It makes no model calls and no network requests.
@@ -44,7 +44,12 @@ With Hermes Blind 0.4.0 or later, try recovery without local session history or 
 The command prints a recovery anchor from a bundled synthetic session.
 
     hermes-blind apply --session rollout.jsonl --format auto \
-      --anchor-mode goals --turn 9 --out recovery.md
+      --anchor-mode full --turn 9 --out recovery.md
+
+`--anchor-mode full` keeps the whole first message, up to 4,000 characters,
+and marks a longer one with `…[truncated]`. The default, `goals`, keeps the
+first sentence and sentences with a goal word such as "fix" or "test". It
+leaves out the rest, often including "do not" rules, and 0.4.2 gives no warning.
 
 `--turn` is metadata, not a detector threshold. Recovery output may contain
 user text and should be reviewed before sharing.

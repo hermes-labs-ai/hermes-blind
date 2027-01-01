@@ -9,7 +9,10 @@ first-turn fixture) and an adversarial one (a malformed session file).
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
+
+import pytest
 
 from hermes_blind.apply import main
 
@@ -54,6 +57,7 @@ def test_documented_command_recovers_a_real_session(tmp_path):
     rc = main([
         "--session", "fixtures/lab/claude-first-turn.jsonl",
         "--format", "auto",
+        "--anchor-mode", "full",
         "--turn", "9",
         "--out", str(out),
     ])
@@ -69,6 +73,7 @@ def test_documented_command_refuses_malformed_session(tmp_path, capsys):
     rc = main([
         "--session", "fixtures/lab/garbage.jsonl",
         "--format", "auto",
+        "--anchor-mode", "full",
         "--turn", "9",
         "--out", str(out),
     ])
@@ -96,3 +101,26 @@ def test_latest_instruction_carries_a_fallback_for_an_older_pinned_runner():
         "the pinned runner predates it"
     )
     assert "--session" in text, "the fallback must name the explicit --session path"
+
+
+ROOT = Path(__file__).parent.parent
+DOCS_WITH_COMMANDS = [
+    "README.md",
+    "llms.txt",
+    "skills/hermes-blind/SKILL.md",
+    ".claude/skills/hermes-blind/SKILL.md",
+    "claude-plugin/skills/hermes-blind/SKILL.md",
+]
+
+
+@pytest.mark.parametrize("name", DOCS_WITH_COMMANDS)
+def test_documented_recovery_commands_keep_the_whole_first_message(name):
+    """The default mode can drop "do not" rules, so no copied command may use it."""
+    text = (ROOT / name).read_text(encoding="utf-8").replace("\\\n", " ")
+    commands = [
+        line for line in text.splitlines()
+        if re.search(r"hermes-blind apply .*--(latest|session) |hermes-agent-hook --at-turn|hermes_blind\.evidence --", line)
+    ]
+    assert commands, f"{name} documents no recovery command"
+    for command in commands:
+        assert "--anchor-mode full" in command, f"{name}: {command.strip()}"

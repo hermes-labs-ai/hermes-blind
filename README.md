@@ -79,12 +79,22 @@ Run this in a private directory. The Markdown file can contain sensitive
 text from the first user turn.
 
 ```bash
-hermes-blind apply --session /path/to/session.jsonl --format auto --turn 9 --out recovery.md
+hermes-blind apply --session /path/to/session.jsonl --format auto --anchor-mode full --turn 9 --out recovery.md
 ```
 
-Replace `9` with the turn you want to label in the anchor. Compare
-`stated_goal` and the extracted constraints with the first human request
-and any later corrections.
+Replace `9` with the turn you want to label in the anchor. Compare the
+recovered text with the first human request and any later corrections.
+
+**Keep `--anchor-mode full` in the command.** It copies the whole first
+message, including rules such as “do not change the column order”, up to
+4,000 characters. A longer message is cut there and ends with
+`…[truncated]`. Read the rest in the session log.
+
+Without that option, Blind uses the shorter `goals` mode. It keeps the first
+sentence and sentences that contain a word such as “fix”, “add” or “test”.
+It leaves out everything else, and 0.4.2 does not tell you that it did. We
+tried ten common ways to state a rule. `goals` lost eight of them, including
+“Never delete customer records.” `full` kept all ten.
 
 **Using Codex with AGENTS.md?** Use 0.4.2 or later. In three Codex CLI
 0.162.1 examples, the 0.4.1 release selected a workspace heading, included
@@ -101,7 +111,7 @@ and check the transcript directly.
 From the project directory for an active Claude Code or Codex session:
 
 ```bash
-hermes-blind apply   --latest   --format auto   --turn 9   --out recovery.md
+hermes-blind apply --latest --format auto --anchor-mode full --turn 9 --out recovery.md
 ```
 
 Blind prints the session file it selected to stderr and writes an inspectable anchor to `recovery.md`.
@@ -109,22 +119,25 @@ The anchor can contain sensitive text from the first user turn. Keep it in a
 private directory and review it before sharing or adding it to another agent
 session. See the [security policy](https://github.com/hermes-labs-ai/hermes-blind/blob/main/SECURITY.md) for file and host boundaries.
 
-Here’s an excerpt from `apply` on the bundled example. The requested label
-is turn 9 even though the file contains only two user turns.
+Here’s an excerpt from `apply --anchor-mode full` on the bundled example.
+The requested label is turn 9 even though the file contains only two user turns.
 
-```markdown
+````markdown
 # Recovery scaffold (anchor-extracted from turn 1, applied at turn 9)
 
 ## Original anchor
 - stated_goal: "Ship the sample installer and verify it from a clean environment"
-- goal set (extracted from turn 1, 1 additional of 2 goal sentences):
-  1. Verify that it leaves the existing configuration files intact.
+- full turn-1 text:
+
+```
+Ship the sample installer and verify it from a clean environment. Verify that it leaves the existing configuration files intact.
+```
 
 ## Session state
 - session file: synthetic-demo.jsonl
 - user turns observed: 2
 - recovery applied at turn: 9
-```
+````
 
 If the request still applies, share the reviewed lines with the agent in the
 same session. A supported harness can also inject an anchor at a turn you choose.
@@ -140,7 +153,7 @@ the work, you may need the user's original wording alongside the current plan.
 - **Find the latest supported session.** Discover a recent usable Claude Code or Codex JSONL log from supported local locations.
 - **Extract the first request.** Look for the first user turn, skipping supported forms of tool output, sub-agent turns, compaction summaries and injected context.
 - **Generate a compact anchor.** Produce Markdown that can be inspected before it is reintroduced to an agent.
-- **Choose how much to recover.** Use `goals`, `first-sentence`, or `full` extraction modes depending on the context budget.
+- **Choose how much to recover.** Use `full` to keep the whole request, up to 4,000 characters. `goals` and `first-sentence` are shorter and leave text out.
 - **Work across agent hosts.** Install the portable skill/plugin surface in Claude Code, Codex CLI, or Gemini CLI.
 - **Inject at a chosen turn.** Hermes Agent can call Blind through a `pre_llm_call` hook.
 - **Wrap evaluation prompts.** Add explicit evidence and uncertainty constraints without calling a model.
@@ -155,9 +168,9 @@ It never calls a model or sends the log over the network.
 
 | Mode | Behavior | Use when |
 |---|---|---|
-| `goals` (default) | Preserves up to 12 goal-carrying sentences from the first user turn | Multi-step engineering tasks |
-| `first-sentence` | Keeps the opening fragment, up to 240 characters | Very tight context budgets or simple prompts |
-| `full` | Keeps up to 4,000 characters from the first prompt | The first prompt is already structured like a specification |
+| `full` | Keeps the whole first message, up to 4,000 characters. Marks a longer one with `…[truncated]` | You need every rule and detail. Recommended |
+| `goals` (default) | Keeps the opening, up to 240 characters, and up to 12 sentences with a goal word such as “fix”, “add” or “test”, each cut at 220 characters. Leaves out the rest, often including “do not” rules | You want a short reminder of the task and will check the rules yourself |
+| `first-sentence` | Keeps the opening, up to 240 characters | You only need to recognize the session |
 
 `--format auto` recognizes supported Claude Code and Codex JSONL shapes.
 
@@ -192,7 +205,7 @@ Generated recovery files can contain user-authored session text. Inspect them be
 
 After installation, choose a private output directory and a turn label.
 
-> In this project, run `hermes-blind apply --latest --format auto --turn 9 --out /path/to/private/recovery.md`. Let me check which log you picked and review the file locally before you use it. Check my later instructions for changes.
+> In this project, run `hermes-blind apply --latest --format auto --anchor-mode full --turn 9 --out /path/to/private/recovery.md`. Let me check which log you picked and review the file locally before you use it. Check my later instructions for changes.
 
 An agent can send text to its provider. Only share lines you approve.
 
@@ -203,11 +216,11 @@ Hermes Agent's `pre_llm_call` shell-hook contract can inject an anchor at a turn
 ```yaml
 hooks:
   pre_llm_call:
-    - command: "hermes-blind hermes-agent-hook --at-turn 9"
+    - command: "hermes-blind hermes-agent-hook --at-turn 9 --anchor-mode full"
       timeout: 5
 ```
 
-At the selected turn, Blind reads the hook payload from stdin and returns a compact context block.
+At the selected turn, Blind reads the hook payload from stdin and returns a context block. With `--anchor-mode full` the block holds the first message, up to 4,000 characters. Without it, the agent gets the shorter `goals` version, which can leave out your rules.
 
 The intervention point is chosen by the developer or harness. It is not an automatically detected drift event.
 
@@ -283,8 +296,8 @@ The wrapper formats text and makes no model call.
 The same recovery extraction can be emitted in a machine-readable Hermes Reliability Lab result envelope:
 
 ```bash
-python -m hermes_blind.evidence --session /path/to/session.jsonl --format auto
-python -m hermes_blind.evidence --latest
+python -m hermes_blind.evidence --session /path/to/session.jsonl --format auto --anchor-mode full
+python -m hermes_blind.evidence --latest --anchor-mode full
 ```
 
 The envelope adds observability around the same extraction: tool version, input hash, parsing findings, exit status, and other run metadata.
