@@ -32,7 +32,7 @@ It runs offline after download. No model or personal logs needed.
 uvx hermes-blind demo
 ```
 
-The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.5.0/src/hermes_blind/synthetic-demo.jsonl)
+The [sample session](https://github.com/hermes-labs-ai/hermes-blind/blob/v0.5.1/src/hermes_blind/synthetic-demo.jsonl)
 ends with “For now, compare the two build logs.” Blind extracts these lines from **turn one**.
 
 > Ship the sample installer and verify it from a clean environment
@@ -120,7 +120,7 @@ directly.
 started the session. It needs [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx hermes-blind==0.5.0 apply --latest --format claude --cwd . --anchor-mode full --turn 9 --out recovery.md
+uvx hermes-blind==0.5.1 apply --latest --format claude --cwd . --anchor-mode full --turn 9 --out recovery.md
 ```
 
 This writes `recovery.md` into your project folder. Do not commit it, or give
@@ -130,7 +130,7 @@ It uses the newest log from a session started in exactly that folder, and prints
 the path of the log it chose. **Keep the version in the command.** Before 0.5.0,
 the same options could write another project's request to `recovery.md`. If you
 installed Blind, `hermes-blind --version` must show 0.5.0 or later before you
-use `hermes-blind` in place of `uvx hermes-blind==0.5.0`.
+use `hermes-blind` in place of `uvx hermes-blind==0.5.1`.
 
 **If it finds none,** it writes nothing. You may have started the session in
 another folder. Go there and run it again. If the folder was moved or renamed
@@ -315,7 +315,7 @@ Hermes Blind reads only Claude Code and Codex JSONL, so it cannot recover
 requests from Copilot logs. For your own session, specify the exact file
 and compare the recovered text with the first request before using it.
 
-Try the bundled synthetic session with `uvx hermes-blind==0.5.0 demo`.
+Try the bundled synthetic session with `uvx hermes-blind==0.5.1 demo`.
 The first request includes both a clean install and keeping existing
 configuration files intact. No personal session is needed.
 
@@ -326,10 +326,10 @@ To remove the skill, run
 ### Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.5.0
+gemini extensions install https://github.com/hermes-labs-ai/hermes-blind --ref v0.5.1
 ```
 
-This install stays at v0.5.0. To move to another release, run
+This install stays at v0.5.1. To move to another release, run
 `gemini extensions uninstall hermes-blind`, then install it again with the new
 version.
 

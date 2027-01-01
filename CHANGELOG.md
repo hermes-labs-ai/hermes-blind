@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/). The 0.x line remains experimental;
 minor versions may change the public surface before 1.0.
 
-## [Unreleased]
+## [0.5.1] — 2027-01-01
 
 ### Fixed
 - Recovery no longer takes `/clear`, a `!` shell line or Codex's own goal text
