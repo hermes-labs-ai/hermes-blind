@@ -6,6 +6,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [SemVer](https://semver.org/). The 0.x line remains experimental;
 minor versions may change the public surface before 1.0.
 
+## [Unreleased]
+
+### Fixed
+- Recovery no longer takes `/clear`, a `!` shell line or Codex's own goal text
+  for the original request. It uses the first message the person typed, and if
+  there is none it says so and exits 1.
+  - Claude Code: built-in commands that only control the app are skipped, such
+    as `/clear`, `/compact` and `/model`, including any text after them. All
+    other commands are kept, because they can carry a request: `/review fix the
+    login`, `/init`, `/plan`, `/goal`, skills and your own commands.
+  - Codex: a goal that the person set before typing anything is shown next to
+    the first message, or alone if nothing was typed. Either way it is named as
+    a Codex goal. If the log leaves out the text of a long goal, the output says
+    so. Text from Codex hooks is skipped too.
+- `user turns observed` no longer counts these records, so it can be lower than
+  before for the same log.
+
+### Known limitations
+- An answer to a question from the agent can still be taken for the first
+  request, because Codex records it as the person's own message.
+
 ## [0.5.0] — 2027-01-01
 
 `--latest --format claude --cwd PATH` can now stop where 0.4.2 picked a log, so

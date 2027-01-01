@@ -105,10 +105,12 @@ with `hermes-blind --version`.
 
 Blind uses Codex’s per-part labels when available. In older logs without
 labels, a pasted copy of a complete workspace instruction block can look
-identical to injected context. In sessions that use Codex goals, Blind can
-still select a generated `<codex_internal_context source="user_goal">` block
-instead of the request you typed. If the anchor is wrong, keep it private
-and check the transcript directly.
+identical to injected context. If you set a goal in Codex before you typed
+anything, Blind 0.5.1 shows your first message with that goal next to it, or
+the goal alone if you typed nothing. Codex can leave the text of a long goal
+out of the log. Blind then says that it is missing. Your answer to a question
+from the agent can still be taken for the first request. If the anchor is
+wrong, keep it private and check the transcript directly.
 
 **Claude Code: let Blind find the log.** Run this in the folder where you
 started the session. It needs [uv](https://docs.astral.sh/uv/):
@@ -223,9 +225,11 @@ Blind skips records that are not the user's actual conversational turn, includin
 - tool results;
 - sub-agent / sidechain turns;
 - skill or slash-command expansions;
+- `!` shell lines and commands that only control Claude Code, such as `/clear`, `/compact` and `/model` (from 0.5.1);
 - compaction summaries;
 - system reminders and task notifications;
-- Codex environment context and injected `AGENTS.md` material.
+- Codex environment context and injected `AGENTS.md` material;
+- text that Codex or a Codex hook writes to keep the agent going (from 0.5.1).
 
 The `--turn` value is a label for the recovery artifact. Blind does not automatically detect the correct intervention turn.
 

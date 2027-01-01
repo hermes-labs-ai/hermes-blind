@@ -58,6 +58,10 @@ class ParseStats:
     skipped_user_records: int = 0
     user_turns: int = 0
     user_turns_before_first_assistant: int = 0
+    # A goal the person set in Codex before typing anything. None: no such
+    # goal. "": one was set, but the log does not hold its text.
+    set_goal: str | None = None
+    _goal_event_next: bool = field(default=False, repr=False)
     _seen_assistant: bool = field(default=False, repr=False)
 
     def _user_turn(self) -> None:
@@ -75,10 +79,26 @@ _CLAUDE_INJECTED_TAG_RE = re.compile(
     r"(?:\s[^>]*)?>.*?</\1>\s*",
     re.DOTALL,
 )
+# A `!` shell line fills its whole record. Typed text that quotes one is kept.
+_CLAUDE_SHELL_LINE_RE = re.compile(r"\s*<bash-input>.*</bash-input>\s*", re.DOTALL)
 # A slash command is logged as <command-name>/x</command-name>
 # <command-message>x</command-message> <command-args>…</command-args>.
 _CLAUDE_COMMAND_TAG_RE = re.compile(
     r"<(command-name|command-message|command-args)(?:\s[^>]*)?>(.*?)</\1>\s*", re.DOTALL
+)
+# Built-in commands that only control Claude Code. Text after them, such as
+# "/compact keep the test names", is not a request either. Every other command
+# stays a user turn, because it can carry one: /review, /init, /plan, /goal,
+# skills and custom commands.
+_CLAUDE_CONTROL_COMMANDS = frozenset(
+    f"/{name}" for name in (
+        "add-dir", "agents", "autocompact", "cd", "clear", "color", "compact", "config", "context",
+        "copy", "cost", "effort", "exit", "export", "fast", "help", "hooks", "ide", "keybindings",
+        "login", "logout", "mcp", "memory", "model", "new", "output-style", "permissions", "plugin",
+        "privacy-settings", "quit", "release-notes", "reload-plugins", "reload-skills",
+        "remote-control", "rename", "reset", "restart", "resume", "rewind", "sandbox", "skills",
+        "stats", "status", "tasks", "terminal-setup", "theme", "tui", "upgrade", "usage", "vim", "voice",
+    )
 )
 _CLAUDE_INTERRUPTED_TEXTS = frozenset({
     "[Request interrupted by user]",
@@ -91,10 +111,11 @@ def _claude_user_text(obj: dict) -> str | None:
 
     None means the record is not a user turn: a tool result, a sidechain
     (sub-agent) record, a meta record (slash-command output, its caveat,
-    skill expansions), a compaction summary, an interruption marker, or a
-    record that carries only injected context. A slash command is rendered as
-    the ``/name args`` the user typed. Text without any injected tag is
-    returned exactly as recorded.
+    skill expansions), a compaction summary, an interruption marker, a `!`
+    shell line, a command that only controls Claude Code such as ``/clear``, or
+    a record that carries only injected context. Any other slash command is
+    rendered as the ``/name args`` the user typed. Text without any injected
+    tag is returned exactly as recorded.
     """
     if obj.get("isMeta") or obj.get("isSidechain") or obj.get("isCompactSummary"):
         return None
@@ -110,12 +131,16 @@ def _claude_user_text(obj: dict) -> str | None:
         text = "\n".join(p for p in parts if p)
     if "<" in text:
         text = _CLAUDE_INJECTED_TAG_RE.sub("", text)
+        if _CLAUDE_SHELL_LINE_RE.fullmatch(text):
+            return None
         command: dict[str, str] = {}
         def _take(match: re.Match[str]) -> str:
             command[match.group(1)] = match.group(2).strip()
             return ""
         rest = _CLAUDE_COMMAND_TAG_RE.sub(_take, text)
-        if "command-name" in command:
+        if command.get("command-name") in _CLAUDE_CONTROL_COMMANDS:
+            text = rest
+        elif "command-name" in command:
             head = " ".join(
                 s for s in (command["command-name"], command.get("command-args", "")) if s
             )
@@ -174,6 +199,43 @@ _CODEX_AGENTS_BLOCK = re.compile(
     re.DOTALL,
 )
 _CODEX_INJECTED_PREFIX_RE = re.compile(r"\s*<[a-z][a-z0-9_]*(?: [a-z0-9_]+)*>")
+# What a Codex hook, such as a Stop hook, tells the agent.
+_CODEX_HOOK_PROMPT = re.compile(r"<hook_prompt(?: [^>]*)?>.*</hook_prompt>", re.DOTALL)
+# Codex writes goals into user-role messages. source="goal" is its own text to
+# keep the agent going. source="user_goal" records what the person did with the
+# goal, as `User set the goal: "..."` with the text as one JSON string. A goal
+# over about 700 bytes is left out there; the event right after it has the text.
+_CODEX_INTERNAL_BLOCK = re.compile(
+    r'<codex_internal_context source="([^"]*)">(.*)</codex_internal_context>', re.DOTALL
+)
+_CODEX_SET_GOAL_RE = re.compile(r"^User set the goal: (.+)$", re.MULTILINE)
+
+
+def _note_codex_goal(stats: ParseStats, top_type: str, payload: dict) -> None:
+    """Remember the first goal the person set, until they clear it."""
+    if top_type == "event_msg" and payload.get("type") == "thread_goal_updated":
+        goal = payload.get("goal")
+        objective = goal.get("objective") if isinstance(goal, dict) else None
+        if stats._goal_event_next and isinstance(objective, str):
+            stats.set_goal = objective.strip()
+        stats._goal_event_next = False
+    if top_type != "response_item":
+        return
+    stats._goal_event_next = False
+    content = payload.get("content")
+    for part in content if payload.get("role") == "user" and isinstance(content, list) else []:
+        text = part.get("text") if isinstance(part, dict) else None
+        block = _CODEX_INTERNAL_BLOCK.fullmatch(text.strip()) if isinstance(text, str) else None
+        if block is None or block.group(1) != "user_goal":
+            continue
+        if block.group(2).strip() == "User cleared the goal.":
+            stats.set_goal = None
+        elif not stats.set_goal and (found := _CODEX_SET_GOAL_RE.search(block.group(2))):
+            try:
+                stats.set_goal = str(json.loads(found.group(1))).strip()
+            except ValueError:
+                stats.set_goal = ""
+                stats._goal_event_next = True
 
 
 def _codex_image_markers(content: list) -> set[int]:
@@ -224,6 +286,8 @@ def _codex_response_text(payload: dict) -> str:
             continue
         if kind != "user.text" and (
             _CODEX_AGENTS_BLOCK.fullmatch(text.strip())
+            or _CODEX_INTERNAL_BLOCK.fullmatch(text.strip())
+            or _CODEX_HOOK_PROMPT.fullmatch(text.strip())
             or (not parts and _CODEX_INJECTED_PREFIX_RE.match(text))
         ):
             continue
@@ -244,6 +308,9 @@ def _iter_user_texts_codex(
     Codex also stores workspace context in user-role messages. Prefer
     per-part annotations when present and use text markers for older logs.
     Explicit event_msg/user_message input is always preserved.
+
+    A goal set in Codex is not a typed message, so it is never yielded. If one
+    comes before the first typed message, ``stats.set_goal`` holds it.
     """
     n = 0
     previous_text: str | None = None
@@ -271,6 +338,8 @@ def _iter_user_texts_codex(
                 and payload.get("role") == "assistant"
             ):
                 stats._seen_assistant = True
+            if stats is not None and n == 0:
+                _note_codex_goal(stats, top_type, payload)
             text = ""
             shape = ""
             if top_type == "event_msg" and payload.get("type") == "user_message":
@@ -428,15 +497,20 @@ def _anchor_from_session(
         fmt = _sniff_format(jsonl_path)
     iterator = (_iter_user_texts_codex if fmt == "codex"
                 else _iter_user_texts)
-    user_turns = list(iterator(jsonl_path))
-    if not user_turns:
-        raise ValueError(f"no user turns found in {jsonl_path.name}")
+    stats = ParseStats()
+    user_turns = list(iterator(jsonl_path, stats))
+    if not user_turns and not stats.set_goal:
+        raise ValueError(f"no user turns found in {jsonl_path.name}. " + (
+            "A goal was set in Codex, but this log leaves its text out."
+            if stats.set_goal == "" else "Blind found no typed request in it."
+        ))
     return build_anchor(
         [text for _, text in user_turns],
         turn,
         anchor_mode=anchor_mode,
         session_name=session_name if session_name is not None else jsonl_path.name,
         session_label="session file",
+        set_goal=stats.set_goal,
     )
 
 
@@ -488,6 +562,12 @@ def build_recovery_scaffold_from_user_texts(
     ).markdown
 
 
+def _fenced(text: str) -> list[str]:
+    longest_backtick_run = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest_backtick_run + 1)
+    return ["", fence, text, fence]
+
+
 def build_anchor(
     user_texts: list[str],
     turn: int,
@@ -495,14 +575,21 @@ def build_anchor(
     anchor_mode: str = "goals",
     session_name: str = "session",
     session_label: str = "session source",
+    set_goal: str | None = None,
 ) -> AnchorResult:
     """Extract the turn-1 anchor and render it; the structured twin of
-    :func:`build_recovery_scaffold_from_user_texts` with identical output."""
+    :func:`build_recovery_scaffold_from_user_texts` with identical output.
+
+    ``set_goal`` is a goal set in Codex before the first typed message (see
+    :class:`ParseStats`). It is shown next to that message, or takes its place
+    if nothing was typed, and is always named as a Codex goal.
+    """
     user_texts = [text for text in user_texts if isinstance(text, str) and text.strip()]
-    if not user_texts:
+    if not user_texts and not set_goal:
         raise ValueError("no user turns found in session")
 
-    first = user_texts[0].strip()
+    first = (user_texts[0] if user_texts else set_goal or "").strip()
+    whole, source = ("first message", "message") if user_texts else ("goal", "goal")
     # First sentence, capped at 240 chars.
     end = min(
         (i for i in (first.find(". "), first.find("\n\n"), 240) if i > 0),
@@ -512,6 +599,8 @@ def build_anchor(
 
     total_user_turns = len(user_texts)
     anchor_lines = [f'- stated_goal: "{stated_goal}"']
+    if not user_texts:
+        anchor_lines.append("- origin: a goal set in Codex. This log holds no typed request.")
     additional: list[str] = []
     total = 0
     full_truncated = False
@@ -540,29 +629,26 @@ def build_anchor(
         full = first[:_MAX_FULL_CHARS]
         full_truncated = len(first) > _MAX_FULL_CHARS
         suffix = " …[truncated]" if full_truncated else ""
-        longest_backtick_run = max(
-            (len(match.group(0)) for match in re.finditer(r"`+", full)),
-            default=0,
-        )
-        fence = "`" * max(3, longest_backtick_run + 1)
         anchor_lines.append("- full turn-1 text:")
-        anchor_lines.append("")
-        anchor_lines.append(fence)
-        anchor_lines.append(full + suffix)
-        anchor_lines.append(fence)
+        anchor_lines.extend(_fenced(full + suffix))
         if full_truncated:
             incomplete = (
                 f"the last {len(first) - _MAX_FULL_CHARS:,} of {len(first):,} characters "
-                "of the first message are missing. Read them in the original message."
+                f"of the {whole} are missing. Read them in the original {source}."
             )
     elif not _shows_whole_text(first, stated_goal, additional):
         incomplete = (
-            "this is not the whole first message. Rules, other text or line breaks "
-            "may be missing. Use --anchor-mode full to keep the message as written, "
+            f"this is not the whole {whole}. Rules, other text or line breaks "
+            f"may be missing. Use --anchor-mode full to keep the {source} as written, "
             f"up to {_MAX_FULL_CHARS:,} characters."
         )
     if incomplete:
         anchor_lines.append(f"- incomplete: {incomplete}")
+    if user_texts and set_goal:
+        anchor_lines.append("- goal set in Codex before this message:")
+        anchor_lines.extend(_fenced(set_goal))
+    elif user_texts and set_goal == "":
+        anchor_lines.append("- a goal was set in Codex before this message, but this log leaves its text out.")
 
     lines = [
         f"# Recovery scaffold (anchor-extracted from turn 1, applied at turn {turn})",

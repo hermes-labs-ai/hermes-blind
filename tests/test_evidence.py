@@ -112,13 +112,13 @@ def test_current_claude_code_log_skips_injected_records_and_says_so() -> None:
     result = envelope_for(FIXTURES / "claude-current-format.jsonl")
     assert result["exitCode"] == 0
     assert result["data"]["format"]["detected"] == "claude"
-    assert result["data"]["stats"]["userTurns"] == 4
-    assert result["data"]["stats"]["skippedUserRecords"] == 8
+    assert result["data"]["stats"]["userTurns"] == 3
+    assert result["data"]["stats"]["skippedUserRecords"] == 9
     assert result["data"]["stats"]["userTurnsBeforeFirstAssistant"] == 1
     assert "input.ambiguous-initial-turn" not in _ids(result)
     skipped = _finding(result, "input.skipped-user-records")
     assert skipped["severity"] == "pass"
-    assert skipped["summary"].startswith("8 user record(s)")
+    assert skipped["summary"].startswith("9 user record(s)")
     assert result["data"]["anchor"]["statedGoal"].startswith("Ship the onboarding flow")
     assert "delete the old database" not in json.dumps(result["data"])
 
